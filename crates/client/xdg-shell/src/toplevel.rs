@@ -4,7 +4,7 @@ use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::{Enumeration, ReleaseRequest};
 use cosplay_core_client::{ObjectEventsError, ObjectHandle, RequestError};
 use cosplay_protocols_xdg_shell::{
-    xdg_surface::{AckConfigure, Configure, GetToplevel, XdgSurface, XdgSurfaceEvent},
+    xdg_surface::{self, AckConfigure, Configure, GetToplevel, XdgSurface, XdgSurfaceEvent},
     xdg_toplevel::{self, ConfigureBounds, State, WmCapabilities, WmCapability, XdgToplevel, XdgToplevelEvent},
     xdg_wm_base::GetXdgSurface,
 };
@@ -178,6 +178,13 @@ impl<S> ToplevelHandle<S> {
             .toplevel
             .request()
             .enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
+    }
+
+    pub fn ack_configure(&self, serial: ToplevelConfigSerial) -> Result<(), RequestError> {
+        self.inner
+            .xdg_surface
+            .request()
+            .enqueue(xdg_surface::AckConfigure { serial: serial.0 })
     }
 
     /// Will only wait if config context events have been received, but not the final

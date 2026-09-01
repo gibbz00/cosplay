@@ -1,5 +1,6 @@
 use std::{collections::HashSet, num::NonZeroUsize};
 
+use cosplay_agent::geometry::Dimensions;
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::{
     wl_shm::{self, PixelFormat, WlShm},
@@ -123,15 +124,15 @@ impl ShmHandle {
     ///     Ok(())
     /// }
     /// ````
-    pub fn create_shm_buffer(&self, width: u16, height: u16, format: PixelFormat) -> Result<ShmBuffer<Available>, CreateShmBufferError> {
+    pub fn create_shm_buffer(&self, dimensions: Dimensions, format: PixelFormat) -> Result<ShmBuffer<Available>, CreateShmBufferError> {
         if !self.supported_formats.contains(&format) {
             return Err(CreateShmBufferError::UnsupportedPixelFormat);
         }
 
         // i32 used used in the wire protocol but doesn't make
         // sense to be negative from a user's standpoint.
-        let height = height as i32;
-        let width = width as i32;
+        let height = dimensions.height as i32;
+        let width = dimensions.width as i32;
         let bytes_per_pixel = cosplay_agent::pixel_format::bytes_per_pixel(format).ok_or(CreateShmBufferError::UnknownPixelDensity)?;
         // u16 * u8 can't overflow a i32.
         let stride = width * (bytes_per_pixel as i32);
@@ -152,7 +153,7 @@ impl ShmHandle {
             .init_subobject(|id| wl_shm_pool::CreateBuffer { id, offset: 0, width, height, stride, format: format.into() })
             .map_err(CreateShmBufferError::CreateBuffer)?;
 
-        Ok(ShmBuffer::new(raw_pool_handle, raw_buffer_handle, shm_ptr))
+        Ok(ShmBuffer::new(dimensions, raw_pool_handle, raw_buffer_handle, shm_ptr))
     }
 }
 
@@ -192,7 +193,9 @@ mod tests {
     fn create_buffer_unknown_format_err() {
         let (_driver, shm_handle) = TestDriver::new_global::<ShmHandle>();
 
-        let error = shm_handle.create_shm_buffer(0, 0, PixelFormat::Argb8888).unwrap_err();
+        let error = shm_handle
+            .create_shm_buffer(Dimensions { width: 0, height: 0 }, PixelFormat::Argb8888)
+            .unwrap_err();
         assert_matches!(error, CreateShmBufferError::UnsupportedPixelFormat);
     }
 
@@ -201,7 +204,9 @@ mod tests {
         let (_driver, mut shm_handle) = TestDriver::new_global::<ShmHandle>();
         shm_handle.supported_formats.insert(PixelFormat::Other(0));
 
-        let error = shm_handle.create_shm_buffer(0, 0, PixelFormat::Other(0)).unwrap_err();
+        let error = shm_handle
+            .create_shm_buffer(Dimensions { width: 0, height: 0 }, PixelFormat::Other(0))
+            .unwrap_err();
         assert_matches!(error, CreateShmBufferError::UnknownPixelDensity);
     }
 
@@ -211,7 +216,7 @@ mod tests {
         shm_handle.supported_formats.insert(PixelFormat::Y8);
 
         assert_matches!(
-            shm_handle.create_shm_buffer(u16::MAX, u16::MAX, PixelFormat::Y8),
+            shm_handle.create_shm_buffer(Dimensions { width: u16::MAX, height: u16::MAX }, PixelFormat::Y8),
             Err(CreateShmBufferError::SizeOverflow)
         );
     }
@@ -222,10 +227,14 @@ mod tests {
         shm_handle.supported_formats.insert(PixelFormat::Argb8888);
         shm_handle.supported_formats.insert(PixelFormat::Y8);
 
-        let buffer = shm_handle.create_shm_buffer(2, 2, PixelFormat::Argb8888).unwrap();
+        let buffer = shm_handle
+            .create_shm_buffer(Dimensions { width: 2, height: 2 }, PixelFormat::Argb8888)
+            .unwrap();
         assert_eq!(2 * 2 * 4, buffer.len());
 
-        let buffer = shm_handle.create_shm_buffer(2, 2, PixelFormat::Y8).unwrap();
+        let buffer = shm_handle
+            .create_shm_buffer(Dimensions { width: 2, height: 2 }, PixelFormat::Y8)
+            .unwrap();
         assert_eq!(2 * 2, buffer.len());
     }
 }

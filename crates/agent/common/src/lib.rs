@@ -27,7 +27,7 @@ pub mod geometry {
         pub height: u16,
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct Dimensions {
         pub width: u16,
         pub height: u16,

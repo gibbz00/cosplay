@@ -5,6 +5,7 @@ edition.workspace = true
 version.workspace = true
 
 [dependencies]
+cosplay-agent.workspace = true
 cosplay-core-client.workspace = true
 cosplay-protocols-wayland.workspace = true
 cosplay-wayland-client.workspace = true

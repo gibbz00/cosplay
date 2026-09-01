@@ -1,4 +1,4 @@
-use cosplay_agent::geometry::Rectangle;
+use cosplay_agent::geometry::{Dimensions, Rectangle};
 use cosplay_codec::ObjectId;
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::wl_surface::{self, WlSurface};

@@ -1,5 +1,6 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
+use cosplay_agent::geometry::Dimensions;
 use cosplay_core_client::{RegistryHandle, SyncHandle};
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 use cosplay_wayland_client::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
@@ -31,7 +32,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Prepare buffer.
     let shm_handle = create_shm_handle(&mut registry_handle, &sync_handle).await?;
-    let mut buffer = shm_handle.create_shm_buffer(CatImage::WIDTH, CatImage::HEIGHT, PixelFormat::Argb8888)?;
+    let mut buffer = shm_handle.create_shm_buffer(
+        Dimensions { width: CatImage::WIDTH, height: CatImage::HEIGHT },
+        PixelFormat::Argb8888,
+    )?;
     buffer.write(CatImage::BYTES);
 
     // Display buffer. Dropping the assigned variables causes the corresponding

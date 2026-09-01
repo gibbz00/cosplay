@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::ObjectId;
 use cosplay_core_client::{ObjectEventsError, ObjectHandle, ScopedObjectHandle};
 use cosplay_protocols_wayland::{wl_buffer::WlBuffer, wl_shm_pool::WlShmPool};
@@ -18,6 +19,8 @@ pub struct Available {
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
 
+    dimensions: Dimensions,
+
     pool_handle: ScopedObjectHandle<WlShmPool>,
     /// Buffer can safely be destroyed before compositor is done with processing the a surface
     /// commit as long as ShmRegion isn't taken and used for something else.
@@ -35,16 +38,27 @@ impl<S> ShmBuffer<S> {
         self.buffer_handle.id()
     }
 
+    /// width * height * bytes_per_pixel
     // Never empty since ShmRegion::new requires len of NonZeroUsize.
     #[expect(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.region.len()
     }
+
+    pub fn dimensions(&self) -> Dimensions {
+        self.dimensions
+    }
 }
 
 impl ShmBuffer<Available> {
-    pub(super) fn new(pool_handle: ObjectHandle<WlShmPool>, buffer_handle: ObjectHandle<WlBuffer>, region: ShmRegion) -> Self {
+    pub(super) fn new(
+        dimensions: Dimensions,
+        pool_handle: ObjectHandle<WlShmPool>,
+        buffer_handle: ObjectHandle<WlBuffer>,
+        region: ShmRegion,
+    ) -> Self {
         Self {
+            dimensions,
             state_marker: PhantomData,
             pool_handle: pool_handle.into(),
             buffer_handle: buffer_handle.into(),
@@ -54,8 +68,15 @@ impl ShmBuffer<Available> {
 
     /// Expected to only be called in [`SurfaceHandle::<Pending>::commit`].
     pub(crate) fn committed(self) -> ShmBuffer<Committed> {
-        let Self { pool_handle, buffer_handle, region, .. } = self;
-        ShmBuffer { state_marker: PhantomData, pool_handle, buffer_handle, region }
+        let Self { dimensions, pool_handle, buffer_handle, region, .. } = self;
+
+        ShmBuffer {
+            state_marker: PhantomData,
+            dimensions,
+            pool_handle,
+            buffer_handle,
+            region,
+        }
     }
 }
 
@@ -86,9 +107,15 @@ impl ShmBuffer<Committed> {
         // wl_buffer interface is frozen to one event, no need to match on them.
         self.buffer_handle.event().recv().await?;
 
-        let Self { pool_handle, buffer_handle, region, .. } = self;
+        let Self { dimensions, pool_handle, buffer_handle, region, .. } = self;
 
-        Ok(ShmBuffer { state_marker: PhantomData, pool_handle, buffer_handle, region })
+        Ok(ShmBuffer {
+            state_marker: PhantomData,
+            dimensions,
+            pool_handle,
+            buffer_handle,
+            region,
+        })
     }
 }
 
@@ -126,7 +153,7 @@ mod tests {
 
         let (shm_ptr, _fd) = ShmRegion::new(NonZeroUsize::new(1).unwrap()).unwrap();
 
-        let shm_buffer = ShmBuffer::new(wl_shm_pool, wl_buffer, shm_ptr);
+        let shm_buffer = ShmBuffer::new(Dimensions { width: 0, height: 0 }, wl_shm_pool, wl_buffer, shm_ptr);
 
         drop(shm_buffer);
 
