@@ -1,8 +1,8 @@
 use std::{collections::HashSet, hash::Hash};
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_codec::{Enumeration, ReleaseRequest};
-use cosplay_core_client::{ObjectEventsError, ObjectHandle, RequestError};
+use cosplay_codec::Enumeration;
+use cosplay_core_client::{ObjectEventsError, RequestError, ScopedObjectHandle};
 use cosplay_protocols_xdg_shell::{
     xdg_surface::{self, AckConfigure, Configure, GetToplevel, XdgSurface, XdgSurfaceEvent},
     xdg_toplevel::{self, ConfigureBounds, State, WmCapabilities, WmCapability, XdgToplevel, XdgToplevelEvent},
@@ -16,31 +16,15 @@ use cosplay_wayland_client::{
 use crate::*;
 
 pub struct ToplevelHandle<S> {
-    wayland_surface_handle: SurfaceHandle<S>,
-    inner: Inner,
+    wayland_surface: SurfaceHandle<S>,
+    // NB: Field order matters! xdg_toplevel needs to be dropped before xdg_surface.
+    toplevel: ScopedObjectHandle<XdgToplevel>,
+    xdg_surface: ScopedObjectHandle<XdgSurface>,
 }
 
 impl<S> AsRef<SurfaceHandle<S>> for ToplevelHandle<S> {
     fn as_ref(&self) -> &SurfaceHandle<S> {
-        &self.wayland_surface_handle
-    }
-}
-
-/// Required to be separated from ToplevelHandle for spread syntax to work
-/// together with custom drop order.
-struct Inner {
-    // NB: handles not wrapped in `ScopedObjectHandle` for manual
-    // destructor request ordering in Drop implementation.
-    xdg_surface: ObjectHandle<XdgSurface>,
-    toplevel: ObjectHandle<XdgToplevel>,
-}
-
-impl Drop for Inner {
-    fn drop(&mut self) {
-        // "An xdg_surface must only be destroyed after its role object has been
-        // destroyed, otherwise a defunct_role_object error is raised."
-        let _ = self.toplevel.request().enqueue(<XdgToplevel as ReleaseRequest>::message());
-        let _ = self.xdg_surface.request().enqueue(<XdgSurface as ReleaseRequest>::message());
+        &self.wayland_surface
     }
 }
 
@@ -80,8 +64,9 @@ impl ToplevelHandle<Empty> {
         wayland_surface.commit()?;
 
         let mut this = Self {
-            wayland_surface_handle: wayland_surface,
-            inner: Inner { xdg_surface, toplevel },
+            wayland_surface,
+            xdg_surface: xdg_surface.into(),
+            toplevel: toplevel.into(),
         };
 
         // "The client must acknowledge it [xdg_surface.configure] and is then
@@ -94,7 +79,7 @@ impl ToplevelHandle<Empty> {
                 // to send any meaningful changes until after the first buffer
                 // is attached and committed.
 
-                this.inner.xdg_surface.request().enqueue(AckConfigure { serial: serial.0 })?;
+                this.xdg_surface.request().enqueue(AckConfigure { serial: serial.0 })?;
 
                 Ok(this)
             }
@@ -102,21 +87,21 @@ impl ToplevelHandle<Empty> {
     }
 
     pub fn attach(self, buffer: Option<ShmBuffer<Available>>) -> Result<ToplevelHandle<Pending>, RequestError> {
-        let Self { wayland_surface_handle, inner: handles } = self;
+        let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
         let wayland_surface_handle = wayland_surface_handle.attach(buffer)?;
 
-        Ok(ToplevelHandle { wayland_surface_handle, inner: handles })
+        Ok(ToplevelHandle { wayland_surface: wayland_surface_handle, toplevel, xdg_surface })
     }
 }
 
 impl ToplevelHandle<Pending> {
     pub fn commit(self) -> Result<(ToplevelHandle<Empty>, Option<ShmBuffer<Committed>>), RequestError> {
-        let Self { wayland_surface_handle, inner: handles } = self;
+        let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
         let (surface, buffer) = wayland_surface_handle.commit()?;
 
-        let this = ToplevelHandle { wayland_surface_handle: surface, inner: handles };
+        let this = ToplevelHandle { wayland_surface: surface, toplevel, xdg_surface };
 
         Ok((this, buffer))
     }
@@ -167,24 +152,15 @@ pub enum ToplevelStateError {
 
 impl<S> ToplevelHandle<S> {
     pub fn set_title(&self, title: impl Into<String>) -> Result<(), RequestError> {
-        self.inner
-            .toplevel
-            .request()
-            .enqueue(xdg_toplevel::SetTitle { title: title.into() })
+        self.toplevel.request().enqueue(xdg_toplevel::SetTitle { title: title.into() })
     }
 
     pub fn set_app_id(&self, app_id: impl Into<String>) -> Result<(), RequestError> {
-        self.inner
-            .toplevel
-            .request()
-            .enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
+        self.toplevel.request().enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
     }
 
     pub fn ack_configure(&self, serial: ToplevelConfigSerial) -> Result<(), RequestError> {
-        self.inner
-            .xdg_surface
-            .request()
-            .enqueue(xdg_surface::AckConfigure { serial: serial.0 })
+        self.xdg_surface.request().enqueue(xdg_surface::AckConfigure { serial: serial.0 })
     }
 
     /// Will only wait if config context events have been received, but not the final
@@ -209,7 +185,7 @@ impl<S> ToplevelHandle<S> {
         // - wl_surface.preferred_buffer_scale?
         // - wl_surface.preferred_buffer_transform?
 
-        for inbound_result in self.inner.toplevel.event().iter() {
+        for inbound_result in self.toplevel.event().iter() {
             if process_inbound(inbound_result?, &mut config_change)? {
                 return Ok(Some(TopLevelState::ShouldClose));
             }
@@ -217,7 +193,7 @@ impl<S> ToplevelHandle<S> {
             received_config_change = true;
         }
 
-        for inbound_result in self.inner.xdg_surface.event().iter() {
+        for inbound_result in self.xdg_surface.event().iter() {
             config_serial = Some(extract_serial(inbound_result?));
         }
 
@@ -236,13 +212,13 @@ impl<S> ToplevelHandle<S> {
                     tokio::select! {
                         biased;
 
-                        xdg_toplevel_event = self.inner.toplevel.event().recv() => {
+                        xdg_toplevel_event = self.toplevel.event().recv() => {
                             if process_inbound(xdg_toplevel_event?, &mut config_change)? {
                                 return Ok(Some(TopLevelState::ShouldClose));
                             }
                         }
 
-                        xdg_surface_event = self.inner.xdg_surface.event().recv() => {
+                        xdg_surface_event = self.xdg_surface.event().recv() => {
                             let serial = xdg_surface_event.map(extract_serial)?;
                             break Some(TopLevelState::Configure { serial, change: config_change });
                         }
@@ -316,6 +292,7 @@ fn parse_enum_array<T: Eq + Hash + Enumeration<u32>>(bytes: Vec<u8>) -> HashSet<
 #[cfg(test)]
 mod tests {
     use cosplay_core_client::TestDriver;
+    use cosplay_protocols_wayland::wl_surface;
     use cosplay_protocols_xdg_shell::{xdg_surface, xdg_toplevel};
 
     use super::*;
@@ -323,18 +300,31 @@ mod tests {
     #[test]
     fn drop_toplevel_then_surface() {
         let mut driver = TestDriver::new();
+
+        let compositor = driver.bind_gloal::<CompositorHandle>();
+
+        let wayland_surface = compositor.create_surface().unwrap();
+        driver.request_queue_rx.try_recv().unwrap();
+
         let xdg_surface = driver.bind_raw::<XdgSurface>();
-
         let toplevel = xdg_surface.request().init_subobject(|id| GetToplevel { id }).unwrap();
+        driver.request_queue_rx.try_recv().unwrap();
 
-        let surface_id = xdg_surface.id();
+        let wayland_surface_id = wayland_surface.id();
+        let xdg_surface_id = xdg_surface.id();
         let toplevel_id = toplevel.id();
 
-        drop(Inner { xdg_surface, toplevel });
+        let toplevel_handle = ToplevelHandle {
+            wayland_surface,
+            toplevel: toplevel.into(),
+            xdg_surface: xdg_surface.into(),
+        };
 
-        driver.assert_outbound_request::<GetToplevel>(surface_id);
+        drop(toplevel_handle);
+
+        driver.assert_outbound_request::<wl_surface::Destroy>(wayland_surface_id);
         driver.assert_outbound_request::<xdg_toplevel::Destroy>(toplevel_id);
-        driver.assert_outbound_request::<xdg_surface::Destroy>(surface_id);
+        driver.assert_outbound_request::<xdg_surface::Destroy>(xdg_surface_id);
     }
 
     #[test]
