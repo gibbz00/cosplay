@@ -161,9 +161,10 @@ mod tests {
 
     #[test]
     fn drop_sends_release() {
-        let (mut test_driver, seat_handle) = TestDriver::new_global::<SeatHandle>();
+        let mut driver = TestDriver::new();
+        let seat_handle = driver.bind_gloal::<SeatHandle>();
 
-        test_driver.assert_queued_destructor_on_drop::<wl_seat::Release, _>(seat_handle.inner.id(), seat_handle);
+        driver.assert_queued_destructor_on_drop::<wl_seat::Release, _>(seat_handle.inner.id(), seat_handle);
     }
 
     #[test]
@@ -202,7 +203,8 @@ mod tests {
         SeatHandle: DeviceBroadcast<T>,
         S::Inner: Interface,
     {
-        let (driver, mut seat_handle) = TestDriver::new_global::<SeatHandle>();
+        let mut driver = TestDriver::new();
+        let mut seat_handle = driver.bind_gloal::<SeatHandle>();
 
         let id = seat_handle.inner.id();
 
@@ -229,7 +231,8 @@ mod tests {
         S: DeviceHandle<Device = T>,
         SeatHandle: DeviceBroadcast<T>,
     {
-        let (driver, mut seat_handle) = TestDriver::new_global::<SeatHandle>();
+        let mut driver = TestDriver::new();
+        let mut seat_handle = driver.bind_gloal::<SeatHandle>();
 
         let id = seat_handle.inner.id();
 

@@ -1,4 +1,4 @@
-use cosplay_agent::geometry::{Dimensions, Rectangle};
+use cosplay_agent::geometry::Rectangle;
 use cosplay_codec::ObjectId;
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::wl_surface::{self, WlSurface};
@@ -95,8 +95,8 @@ mod tests {
 
     #[test]
     fn drop_sends_destroy() {
-        let (mut driver, raw_handle) = TestDriver::new_raw();
-        let surface_handle = SurfaceHandle::empty(raw_handle);
+        let mut driver = TestDriver::new();
+        let surface_handle = SurfaceHandle::empty(driver.bind_raw());
 
         driver.assert_queued_destructor_on_drop::<cosplay_protocols_wayland::wl_surface::Destroy, _>(surface_handle.id(), surface_handle);
     }

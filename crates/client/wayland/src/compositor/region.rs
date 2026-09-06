@@ -39,17 +39,16 @@ mod tests {
 
     #[test]
     fn drop_sends_destroy() {
-        let (mut driver, object_handle) = TestDriver::new_raw();
+        let mut driver = TestDriver::new();
+        let handle = RegionHandle::new(driver.bind_raw());
 
-        let region = RegionHandle::new(object_handle);
-
-        driver.assert_queued_destructor_on_drop::<cosplay_protocols_wayland::wl_region::Destroy, _>(region.inner.id(), region);
+        driver.assert_queued_destructor_on_drop::<cosplay_protocols_wayland::wl_region::Destroy, _>(handle.inner.id(), handle);
     }
 
     #[test]
     fn add() {
-        let (mut driver, object_handle) = TestDriver::new_raw();
-        let handle = RegionHandle::new(object_handle);
+        let mut driver = TestDriver::new();
+        let handle = RegionHandle::new(driver.bind_raw());
 
         handle.add(&Rectangle { x: 1, y: 2, width: 3, height: 4 }).unwrap();
 
@@ -62,12 +61,12 @@ mod tests {
 
     #[test]
     fn subtract() {
-        let (mut driver, object_handle) = TestDriver::new_raw();
-        let region = RegionHandle::new(object_handle);
+        let mut driver = TestDriver::new();
+        let handle = RegionHandle::new(driver.bind_raw());
 
-        region.subtract(&Rectangle { x: 4, y: 3, width: 2, height: 1 }).unwrap();
+        handle.subtract(&Rectangle { x: 4, y: 3, width: 2, height: 1 }).unwrap();
 
-        let outbound = driver.assert_outbound_request(region.inner.id());
+        let outbound = driver.assert_outbound_request(handle.inner.id());
 
         let expected = wl_region::Subtract { x: 4, y: 3, width: 2, height: 1 };
 

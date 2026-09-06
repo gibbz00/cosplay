@@ -322,7 +322,9 @@ mod tests {
 
     #[test]
     fn drop_toplevel_then_surface() {
-        let (mut driver, xdg_surface) = TestDriver::new_raw::<XdgSurface>();
+        let mut driver = TestDriver::new();
+        let xdg_surface = driver.bind_raw::<XdgSurface>();
+
         let toplevel = xdg_surface.request().init_subobject(|id| GetToplevel { id }).unwrap();
 
         let surface_id = xdg_surface.id();

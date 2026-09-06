@@ -42,7 +42,8 @@ mod tests {
 
     #[test]
     fn drop_sends_release() {
-        let (mut driver, handle) = TestDriver::new_global::<CompositorHandle>();
+        let mut driver = TestDriver::new();
+        let handle = driver.bind_gloal::<CompositorHandle>();
 
         driver.assert_queued_destructor_on_drop::<wl_compositor::Release, _>(handle.handle.id(), handle);
     }

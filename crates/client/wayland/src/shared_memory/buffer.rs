@@ -134,7 +134,8 @@ mod tests {
 
     #[test]
     fn destroy_handles_on_drop() {
-        let (mut driver, wl_shm_pool) = TestDriver::new_raw::<WlShmPool>();
+        let mut driver = TestDriver::new();
+        let wl_shm_pool = driver.bind_raw::<WlShmPool>();
 
         let wl_buffer = wl_shm_pool
             .request()

@@ -34,11 +34,11 @@ mod tests {
     fn drops_sends_release() {
         let capability_broadcast = CapabilityBroadcast::new();
 
-        let (mut test_driver, object_handle) = TestDriver::new_raw();
+        let mut driver = TestDriver::new();
 
-        let pointer_handle = PointerHandle::new(object_handle, capability_broadcast.subscribe());
+        let pointer_handle = PointerHandle::new(driver.bind_raw(), capability_broadcast.subscribe());
 
-        test_driver.assert_queued_destructor_on_drop::<cosplay_protocols_wayland::wl_pointer::Release, _>(
+        driver.assert_queued_destructor_on_drop::<cosplay_protocols_wayland::wl_pointer::Release, _>(
             pointer_handle.inner.id(),
             pointer_handle,
         );

@@ -104,6 +104,7 @@ impl ShmHandle {
     /// ```
     /// use cosplay_core_client::{RegistryHandle, SyncHandle};
     /// use cosplay_wayland_client::shared_memory::ShmHandle;
+    /// use cosplay_agent::geometry::Dimensions;
     /// use cosplay_protocols_wayland::wl_shm::PixelFormat;
     ///
     /// async fn run(
@@ -119,7 +120,7 @@ impl ShmHandle {
     ///     shm_handle.sync_supported_formats()?;
     ///
     ///     // It can now be assumed that `shm_handle` knows about all formats currently supported by the compositor.
-    ///     let _buffer = shm_handle.create_shm_buffer(128, 128, PixelFormat::Argb8888)?;
+    ///     let _buffer = shm_handle.create_shm_buffer(Dimensions { width: 128, height: 128 }, PixelFormat::Argb8888)?;
     ///
     ///     Ok(())
     /// }
@@ -165,7 +166,8 @@ mod tests {
 
     #[test]
     fn sync_supported_formats() {
-        let (driver, mut shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
 
         assert!(shm_handle.supported_formats.is_empty());
 
@@ -184,14 +186,16 @@ mod tests {
 
     #[test]
     fn send_release_on_drop() {
-        let (mut driver, shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let shm_handle = driver.bind_gloal::<ShmHandle>();
 
         driver.assert_queued_destructor_on_drop::<wl_shm::Release, _>(shm_handle.inner.id(), shm_handle);
     }
 
     #[test]
     fn create_buffer_unknown_format_err() {
-        let (_driver, shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let shm_handle = driver.bind_gloal::<ShmHandle>();
 
         let error = shm_handle
             .create_shm_buffer(Dimensions { width: 0, height: 0 }, PixelFormat::Argb8888)
@@ -201,7 +205,9 @@ mod tests {
 
     #[test]
     fn create_buffer_unknown_density_err() {
-        let (_driver, mut shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+
         shm_handle.supported_formats.insert(PixelFormat::Other(0));
 
         let error = shm_handle
@@ -212,7 +218,9 @@ mod tests {
 
     #[test]
     fn create_buffer_size_overflow() {
-        let (_driver, mut shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+
         shm_handle.supported_formats.insert(PixelFormat::Y8);
 
         assert_matches!(
@@ -223,7 +231,9 @@ mod tests {
 
     #[test]
     fn create_buffer_with_stride() {
-        let (_driver, mut shm_handle) = TestDriver::new_global::<ShmHandle>();
+        let mut driver = TestDriver::new();
+        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+
         shm_handle.supported_formats.insert(PixelFormat::Argb8888);
         shm_handle.supported_formats.insert(PixelFormat::Y8);
 

@@ -1,27 +1,31 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 
 use cosplay_agent::object_id_pool::ObjectIdReturner;
-use cosplay_codec::{DecodeMessage, EncodeMessage, Message, ObjectId, OpaqueMessage, OpaqueObjectId};
+use cosplay_codec::{DecodeMessage, EncodeMessage, Interface, Message, ObjectId, OpaqueMessage, OpaqueNewObjectId, OpaqueObjectId};
+use cosplay_protocols_wayland::wl_registry::{Bind, WlRegistry};
 
 use super::{event_mediator::MediatorRx, request_queue::RequestQueueRx};
 use crate::*;
 
 pub struct TestDriver {
+    handle: ObjectHandle<WlRegistry>,
     pub id_returner: ObjectIdReturner,
     pub mediator_rx: MediatorRx,
     pub request_queue_rx: RequestQueueRx,
-    pub inbound_tx: ObjectHandleTx,
+    pub inbound_map: HashMap<OpaqueObjectId, ObjectHandleTx>,
+}
+
+impl Default for TestDriver {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TestDriver {
-    pub fn new_global<H: GlobalHandle>() -> (Self, H) {
-        let (this, raw) = Self::new_raw::<H::Interface>();
-        (this, H::from_raw(raw))
-    }
-
-    pub fn new_raw<I>() -> (Self, ObjectHandle<I>) {
+    pub fn new() -> Self {
         let (id_retriever, id_returner) = cosplay_agent::object_id_pool::create();
-        // Bump past root id of 1.
+
+        // Bump past display id of 1.
         id_retriever.try_next().unwrap();
 
         let (mediator_tx, mediator_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -30,8 +34,9 @@ impl TestDriver {
 
         let (inbound_tx, inbound_rx) = tokio::sync::mpsc::unbounded_channel();
 
+        let opaque_id = OpaqueObjectId::new(1);
         let request_handle = RequestHandle {
-            id: ObjectId::new(OpaqueObjectId::new(1)),
+            id: ObjectId::new(opaque_id),
             resolved_version: 1,
             id_retriever: Arc::new(id_retriever),
             mediator_tx,
@@ -40,11 +45,57 @@ impl TestDriver {
 
         let event_handle = EventHandle { inbound_rx, interface_marker: PhantomData };
 
-        let root_handle = ObjectHandle { request: request_handle, event: event_handle };
+        let registry = ObjectHandle { request: request_handle, event: event_handle };
 
-        let this = Self { id_returner, mediator_rx, request_queue_rx, inbound_tx };
+        let inbound_map = HashMap::from_iter([(opaque_id, inbound_tx)]);
 
-        (this, root_handle)
+        Self {
+            handle: registry,
+            id_returner,
+            mediator_rx,
+            request_queue_rx,
+            inbound_map,
+        }
+    }
+
+    pub fn bind_raw<I: Interface>(&mut self) -> ObjectHandle<I> {
+        let handle = self
+            .handle
+            .request
+            .init_subobject_with_version(I::VERSION, |new_id| Bind {
+                name: 1,
+                id: OpaqueNewObjectId {
+                    interface_name: I::NAME.to_string(),
+                    interface_version: I::VERSION,
+                    object_id: OpaqueObjectId::new(new_id.inner()),
+                },
+            })
+            .unwrap();
+
+        // Register subobject.
+        let mediator_event = self
+            .mediator_rx
+            .try_recv()
+            .expect("No mediator register event sent for subobject creation");
+
+        match mediator_event {
+            MediatorMessage::Register(id, inbound_tx) => {
+                self.inbound_map.insert(id, inbound_tx);
+            }
+        }
+
+        // Drain request upcoming is_empty() asserstions to work.
+        self.request_queue_rx.try_recv().expect("No request sent for subobject creation.");
+
+        handle
+    }
+
+    pub fn bind_gloal<H: GlobalHandle>(&mut self) -> H
+    where
+        H::Interface: Interface,
+    {
+        let raw_handle = self.bind_raw::<H::Interface>();
+        H::from_raw(raw_handle)
     }
 
     pub fn send_event<M: Message + EncodeMessage>(&self, object_id: ObjectId<M::Interface>, message: M) {
@@ -52,7 +103,12 @@ impl TestDriver {
 
         let channel_message = ObjectHandleMessage::Event(opaque_message);
 
-        self.inbound_tx.send(channel_message).expect("Object handle channel closed.");
+        let inbound_tx = self
+            .inbound_map
+            .get(&object_id.as_opaque())
+            .expect("Object not registered in inbound map.");
+
+        inbound_tx.send(channel_message).expect("Object handle channel closed.");
     }
 
     pub fn assert_queued_destructor_on_drop<M: Message + DecodeMessage, T>(&mut self, handle_id: ObjectId<M::Interface>, handle: T) {
