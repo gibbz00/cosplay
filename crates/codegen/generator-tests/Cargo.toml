@@ -6,10 +6,11 @@ version.workspace = true
 
 [dependencies]
 cosplay-codec.workspace = true
-cosplay-net.workspace = true
 
 [build-dependencies]
 cosplay-scanner.workspace = true
 
 [dev-dependencies]
+cosplay-net.workspace = true
+
 tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread"] }

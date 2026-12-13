@@ -35,7 +35,11 @@ impl DocumentationItem {
         lines.pop_if(|last| last.trim() == "");
 
         match outer_attribute {
-            true => quote! { #( #[doc = #lines] )* },
+            true => quote! {
+                // TEMP: upstream fix?
+                #[allow(clippy::doc_lazy_continuation)]
+                #( #[doc = #lines] )*
+            },
             false => quote! { #( #![doc = #lines] )* },
         }
     }
@@ -65,6 +69,7 @@ mod tests {
         });
 
         let expected = indoc::indoc! {"
+            #[allow(clippy::doc_lazy_continuation)]
             /// Some title.
             ///
             /// A body.

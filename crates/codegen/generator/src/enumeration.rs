@@ -75,6 +75,7 @@ impl EnumItem {
 
             impl ::cosplay_codec::Enumeration<u32> for #enum_ident {
                 fn from_repr(repr: u32) -> Self {
+                    #[allow(clippy::match_single_binding)]
                     match repr {
                         #(#from_repr_fields)*
                         other => #enum_ident::Other(other as i64),
@@ -91,6 +92,7 @@ impl EnumItem {
 
             impl ::cosplay_codec::Enumeration<i32> for #enum_ident {
                 fn from_repr(repr: i32) -> Self {
+                    #[allow(clippy::match_single_binding)]
                     match repr {
                         #(#from_repr_fields)*
                         other => #enum_ident::Other(other as i64),

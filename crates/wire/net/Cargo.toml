@@ -8,7 +8,6 @@ version.workspace = true
 cosplay-ancillary.workspace = true
 
 rustix = { workspace = true, features = ["net"] }
-thiserror.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]

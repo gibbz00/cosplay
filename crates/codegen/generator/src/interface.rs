@@ -107,6 +107,7 @@ impl InterfaceItem {
                 type Enum = #enum_ident;
 
                 fn from_opaque(message: ::cosplay_codec::OpaqueMessage) -> Result<Self::Enum, ::cosplay_codec::IntoInboundError> {
+                    #[allow(clippy::match_single_binding)]
                     match message.opcode() {
                         #(
                             <#message_idents as ::cosplay_codec::Message>::OP_CODE => message

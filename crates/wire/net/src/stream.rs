@@ -50,14 +50,6 @@ impl<const S: usize> UnixStream<S> {
         Self::new_impl(fd)
     }
 
-    pub(crate) fn pop_inbound(&mut self) -> Option<OwnedFd> {
-        self.inbound_fds.pop_front()
-    }
-
-    pub(crate) fn push_outbound(&mut self, fd: Arc<OwnedFd>) {
-        self.outbound_fds.push_back(fd);
-    }
-
     pub fn into_split(self) -> (UnixStreamReadHalf<S>, UnixStreamWriteHalf<S>) {
         let Self { socket, inbound_fds, outbound_fds } = self;
 
@@ -113,12 +105,22 @@ impl<const S: usize> tokio::io::AsyncWrite for UnixStream<S> {
 
 #[cfg(test)]
 mod tests {
-    use std::{io::Read, os::fd::FromRawFd};
+    use std::io::Read;
 
     use rustix::cmsg_space;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    impl<const S: usize> UnixStream<S> {
+        pub(crate) fn pop_inbound(&mut self) -> Option<OwnedFd> {
+            self.inbound_fds.pop_front()
+        }
+
+        pub(crate) fn push_outbound(&mut self, fd: Arc<OwnedFd>) {
+            self.outbound_fds.push_back(fd);
+        }
+    }
 
     #[tokio::test]
     async fn send_receive_bytes() {

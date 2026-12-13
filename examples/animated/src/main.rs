@@ -75,8 +75,7 @@ async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Avail
 
         let pending_surface = surface.attach(Some(buffer))?;
 
-        // FIXME: Check if required on resize.
-
+        // FIXME: Check if damage is required on resize.
         // Indicate that we want to overwrite everything.
         pending_surface.as_ref().damage_buffer(Rectangle { x: 0, y: 0, width, height })?;
 
