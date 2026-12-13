@@ -1,7 +1,6 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
 use cosplay_agent::geometry::{Dimensions, Rectangle};
-use cosplay_core_client::{RegistryHandle, SyncHandle};
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 use cosplay_wayland_client::{
     compositor::{CompositorHandle, Empty},
@@ -39,28 +38,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     toplevel.set_title("animated")?;
 
     // Prepare buffer.
-    let shm_handle = create_shm_handle(&mut registry_handle, &sync_handle).await?;
+    let mut shm_handle = registry_handle.bind::<ShmHandle>()?;
+    // Sync roundtrip to ensure that the server has finished its announcement of
+    // all supported pixel formats over `wl_shm::format` events.
+    sync_handle.sync().await?;
+    shm_handle.sync_supported_formats()?;
+
     // Initial width and height are arbitrary. Compositor sends preferred size
     // in xdg_topelevel.configure event after first "draw".
     let dimensions = Dimensions { width: 128, height: 128 };
     let buffer = shm_handle.create_shm_buffer(dimensions, PIXEL_FORMAT)?;
 
     animate(toplevel, buffer).await
-}
-
-async fn create_shm_handle(
-    registry_handle: &mut RegistryHandle,
-    sync_handle: &SyncHandle,
-) -> Result<ShmHandle, Box<dyn std::error::Error>> {
-    let mut shm_handle = registry_handle.bind::<ShmHandle>()?;
-
-    // Sync roundtrip to ensure that the server has finished its announcement of
-    // all supported pixel formats over `wl_shm::format` events.
-    sync_handle.sync().await?;
-
-    shm_handle.sync_supported_formats()?;
-
-    Ok(shm_handle)
 }
 
 async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Available>) -> Result<(), Box<dyn std::error::Error>> {
