@@ -153,7 +153,7 @@ impl CapabilityBit for Touch {
 
 #[cfg(test)]
 mod tests {
-    use std::{assert_matches, marker::PhantomData};
+    use std::assert_matches;
 
     use cosplay_protocols_wayland::wl_seat;
 
@@ -243,13 +243,11 @@ mod tests {
 
         let mut rx = seat_handle.get_device_broadcast().as_ref().unwrap().subscribe();
 
-        assert!(rx.is_empty());
-        assert!(!rx.is_closed());
+        assert!(rx.is_active());
 
         driver.send_event(id, wl_seat::Capabilities { capabilities: Capability::empty().into() });
         seat_handle.sync_metadata().unwrap();
 
-        assert_eq!(PhantomData, rx.try_recv().unwrap());
-        assert!(rx.is_closed());
+        assert!(!rx.is_active());
     }
 }

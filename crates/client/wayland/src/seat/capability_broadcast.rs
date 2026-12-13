@@ -1,11 +1,38 @@
 use std::marker::PhantomData;
 
+use tokio::sync::broadcast::error::TryRecvError;
+
 const BROADCAST_CAPACITY: usize = 1;
 
-// IMPROVEMENT: device type-parameter?
-pub type RemovedCapabilityTx<T> = tokio::sync::broadcast::Sender<PhantomData<T>>;
-pub type CapabilityRemovedRx<T> = tokio::sync::broadcast::Receiver<PhantomData<T>>;
+type RemovedCapabilityTx<T> = tokio::sync::broadcast::Sender<PhantomData<T>>;
+type RemovedCapabilityRx<T> = tokio::sync::broadcast::Receiver<PhantomData<T>>;
 
+#[impl_tools::autoimpl(Debug)]
+pub struct CapabilityRemovedRx<T> {
+    rx: RemovedCapabilityRx<T>,
+    active: bool,
+}
+
+impl<T> CapabilityRemovedRx<T> {
+    pub fn is_active(&mut self) -> bool {
+        if !self.active {
+            // Short-circuit. Only one event is ever sent.
+            return false;
+        }
+
+        match self.rx.try_recv() {
+            Ok(_) | Err(TryRecvError::Closed) => {
+                self.active = false;
+            }
+            Err(TryRecvError::Lagged(_)) => unreachable!("More than one removed event was sent."),
+            Err(TryRecvError::Empty) => {
+                // Nothing new
+            }
+        }
+
+        self.active
+    }
+}
 /// Sends a close broadcast on drop.
 pub struct CapabilityBroadcast<T> {
     tx: RemovedCapabilityTx<T>,
@@ -18,12 +45,43 @@ impl<T> CapabilityBroadcast<T> {
     }
 
     pub fn subscribe(&self) -> CapabilityRemovedRx<T> {
-        self.tx.subscribe()
+        CapabilityRemovedRx { rx: self.tx.subscribe(), active: true }
     }
 }
 
 impl<T> Drop for CapabilityBroadcast<T> {
     fn drop(&mut self) {
         let _ = self.tx.send(PhantomData);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capability_active() {
+        let tx = CapabilityBroadcast::<()>::new();
+
+        let mut rx = tx.subscribe();
+
+        assert!(rx.is_active());
+
+        // Can be repeated.
+        assert!(rx.is_active());
+    }
+
+    #[test]
+    fn capability_removed() {
+        let tx = CapabilityBroadcast::<()>::new();
+
+        let mut rx = tx.subscribe();
+
+        drop(tx);
+
+        assert!(!rx.is_active());
+
+        // Inactive state not dependent on new broadcast events.
+        assert!(!rx.is_active());
     }
 }

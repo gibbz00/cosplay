@@ -3,7 +3,11 @@
 use cosplay_agent::geometry::Dimensions;
 use cosplay_core_client::{RegistryHandle, SyncHandle};
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
-use cosplay_wayland_client::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
+use cosplay_wayland_client::{
+    compositor::CompositorHandle,
+    seat::{PointerHandle, SeatHandle},
+    shared_memory::ShmHandle,
+};
 use cosplay_xdg_shell_client::{TopLevelState, XdgWmBaseGlobal};
 
 mod cat;
@@ -42,10 +46,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // object destructors to be sent.
     let (mut toplevel, _committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
 
+    let mut wl_seat_handle = registry_handle.bind::<SeatHandle>()?;
+
+    // Sync roundtrip to ensure seat capability exchange has finished.
+    sync_handle.sync().await?;
+
+    let mut pointer = wl_seat_handle.get_pointer()?;
+
     loop {
-        match toplevel.next_state().await? {
-            TopLevelState::ShouldClose => break,
-            TopLevelState::Configure { .. } => continue,
+        tokio::select! {
+            pointer_message = pointer.next_event() => {
+                let event = pointer_message?;
+                tracing::info!(?event, "Received pointer event.")
+            }
+
+            toplevel_message = toplevel.next_state() => {
+                match toplevel_message? {
+                    TopLevelState::ShouldClose => break,
+                    TopLevelState::Configure { .. } => continue,
+                }
+            }
         }
     }
 
@@ -65,16 +85,4 @@ async fn create_shm_handle(
     shm_handle.sync_supported_formats()?;
 
     Ok(shm_handle)
-}
-
-// TODO: for pointer grab functionality
-async fn create_pointer(registry_handle: &mut RegistryHandle, sync_handle: &SyncHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let mut wl_seat_handle = registry_handle.bind::<SeatHandle>()?;
-
-    // Sync roundtrip to ensure seat capability exchange has finished.
-    sync_handle.sync().await?;
-
-    let wl_pointer_handle = wl_seat_handle.get_pointer()?;
-
-    Ok(())
 }

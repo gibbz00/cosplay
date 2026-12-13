@@ -1,7 +1,7 @@
 use cosplay_codec::{EncodeMessage, Message, NewObjectId};
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::{
-    wl_pointer::WlPointer,
+    wl_pointer::{WlPointer, WlPointerEvent},
     wl_seat::{self, WlSeat},
 };
 
@@ -10,7 +10,7 @@ use crate::*;
 #[derive(Debug)]
 pub struct PointerHandle {
     inner: ScopedObjectHandle<WlPointer>,
-    capability_removed_rx: CapabilityRemovedRx<Pointer>,
+    capability: CapabilityRemovedRx<Pointer>,
 }
 
 impl DeviceHandle for PointerHandle {
@@ -18,11 +18,30 @@ impl DeviceHandle for PointerHandle {
     type Inner = WlPointer;
 
     fn new(handle: ObjectHandle<Self::Inner>, capability_removed_rx: CapabilityRemovedRx<Pointer>) -> Self {
-        Self { inner: handle.into(), capability_removed_rx }
+        Self { inner: handle.into(), capability: capability_removed_rx }
     }
 
     fn request(new_id: NewObjectId<Self::Inner>) -> impl Message<Interface = WlSeat> + EncodeMessage {
         wl_seat::GetPointer { id: new_id }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PointerEventError {
+    #[error("Pointer capability removed event received. All further pointer actions will error.")]
+    CapabilityRemoved,
+    #[error("Failed to process inbound event: {0}")]
+    Events(#[from] ObjectEventsError),
+}
+
+impl PointerHandle {
+    // TODO: Somewhat temporary. May happen to be removed once proper event framing is implemented.
+    pub async fn next_event(&mut self) -> Result<WlPointerEvent, PointerEventError> {
+        if !self.capability.is_active() {
+            return Err(PointerEventError::CapabilityRemoved);
+        }
+
+        self.inner.event().recv().await.map_err(Into::into)
     }
 }
 
