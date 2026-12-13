@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, os::fd::OwnedFd};
+use std::{collections::VecDeque, os::fd::OwnedFd, sync::Arc};
 
 use bytes::{Buf, BufMut, BytesMut};
 
@@ -7,9 +7,15 @@ use crate::*;
 const WORD_SIZE: usize = std::mem::size_of::<u32>();
 
 /// A bag for placing and removing arguments from.
-pub struct ArgumentBag<'a> {
-    pub(crate) bytes: &'a mut BytesMut,
-    pub(crate) fd_buffer: &'a mut VecDeque<OwnedFd>,
+pub struct ArgumentBag {
+    pub(crate) bytes: BytesMut,
+    pub(crate) fd_buffer: VecDeque<Arc<OwnedFd>>,
+}
+
+impl ArgumentBag {
+    pub(crate) fn new() -> Self {
+        Self { bytes: BytesMut::new(), fd_buffer: VecDeque::new() }
+    }
 }
 
 /// Convert primitive arguments to raw message bytes.
@@ -19,7 +25,7 @@ pub struct ArgumentBag<'a> {
 #[sealed::sealed]
 pub trait MarshalArgument: Sized {
     #[allow(missing_docs)]
-    fn marshal(self, bag: &mut ArgumentBag<'_>);
+    fn marshal(self, bag: &mut ArgumentBag);
 }
 
 /// Convert raw message bytes to primitive arguments.
@@ -29,7 +35,7 @@ pub trait MarshalArgument: Sized {
 #[sealed::sealed]
 pub trait ParseArgument: Sized {
     #[allow(missing_docs)]
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError>;
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError>;
 }
 
 /// Returned from [`ParseArgument::parse`]
@@ -50,35 +56,35 @@ pub enum ArgumentDecodeError {
 
 #[sealed::sealed]
 impl MarshalArgument for u32 {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         bag.bytes.put_u32_ne(self);
     }
 }
 
 #[sealed::sealed]
 impl ParseArgument for u32 {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         bag.bytes.try_get_u32_ne().map_err(|_| ArgumentDecodeError::NotEnoughBytesLeft)
     }
 }
 
 #[sealed::sealed]
 impl MarshalArgument for i32 {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         bag.bytes.put_i32_ne(self);
     }
 }
 
 #[sealed::sealed]
 impl ParseArgument for i32 {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         bag.bytes.try_get_i32_ne().map_err(|_| ArgumentDecodeError::NotEnoughBytesLeft)
     }
 }
 
 #[sealed::sealed]
 impl MarshalArgument for Fixed {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         let Fixed { integer, decimal } = self;
 
         let integer_bytes = integer.to_be_bytes();
@@ -89,7 +95,7 @@ impl MarshalArgument for Fixed {
 
 #[sealed::sealed]
 impl ParseArgument for Fixed {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let inner = u32::parse(bag)?.to_be_bytes();
 
         let fixed = Fixed {
@@ -103,14 +109,14 @@ impl ParseArgument for Fixed {
 
 #[sealed::sealed]
 impl MarshalArgument for Option<OpaqueObjectId> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.map(|id| id.0).unwrap_or(0).marshal(bag);
     }
 }
 
 #[sealed::sealed]
 impl ParseArgument for Option<OpaqueObjectId> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         u32::parse(bag).map(|raw| match raw == 0 {
             true => None,
             false => Some(OpaqueObjectId(raw)),
@@ -120,42 +126,42 @@ impl ParseArgument for Option<OpaqueObjectId> {
 
 #[sealed::sealed]
 impl MarshalArgument for OpaqueObjectId {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.0.marshal(bag);
     }
 }
 
 #[sealed::sealed]
 impl ParseArgument for OpaqueObjectId {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         Option::<OpaqueObjectId>::parse(bag)?.ok_or(ArgumentDecodeError::MissingObjectId)
     }
 }
 
 #[sealed::sealed]
 impl<I> MarshalArgument for ObjectId<I> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.inner.marshal(bag);
     }
 }
 
 #[sealed::sealed]
 impl<I> ParseArgument for ObjectId<I> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         OpaqueObjectId::parse(bag).map(Self::new)
     }
 }
 
 #[sealed::sealed]
 impl<I> MarshalArgument for Option<ObjectId<I>> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.map(|id| id.inner).marshal(bag);
     }
 }
 
 #[sealed::sealed]
 impl<I> ParseArgument for Option<ObjectId<I>> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let id = Option::<OpaqueObjectId>::parse(bag)?.map(ObjectId::new);
         Ok(id)
     }
@@ -163,21 +169,21 @@ impl<I> ParseArgument for Option<ObjectId<I>> {
 
 #[sealed::sealed]
 impl<I> MarshalArgument for NewObjectId<I> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.0.marshal(bag);
     }
 }
 
 #[sealed::sealed]
 impl<I> ParseArgument for NewObjectId<I> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         ObjectId::parse(bag).map(Self)
     }
 }
 
 #[sealed::sealed]
 impl MarshalArgument for OpaqueNewObjectId {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         let OpaqueNewObjectId { interface_name, interface_version, object_id } = self;
 
         interface_name.marshal(bag);
@@ -188,7 +194,7 @@ impl MarshalArgument for OpaqueNewObjectId {
 
 #[sealed::sealed]
 impl ParseArgument for OpaqueNewObjectId {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let interface_name = String::parse(bag)?;
         let interface_version = u32::parse(bag)?;
         let object_id = OpaqueObjectId::parse(bag)?;
@@ -198,16 +204,16 @@ impl ParseArgument for OpaqueNewObjectId {
 }
 
 #[sealed::sealed]
-impl MarshalArgument for OwnedFd {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+impl MarshalArgument for Arc<OwnedFd> {
+    fn marshal(self, bag: &mut ArgumentBag) {
         // `push_back` as per `AncillaryBuffer::file_descriptors` instructions.
         bag.fd_buffer.push_back(self);
     }
 }
 
 #[sealed::sealed]
-impl ParseArgument for OwnedFd {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+impl ParseArgument for Arc<OwnedFd> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         // `pop_front` as per `AncillaryBuffer::file_descriptors` instructions.
         bag.fd_buffer.pop_front().ok_or(ArgumentDecodeError::MissingFd)
     }
@@ -215,7 +221,7 @@ impl ParseArgument for OwnedFd {
 
 #[sealed::sealed]
 impl MarshalArgument for Vec<u8> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         let length = self.len();
 
         // IMPROVEMENT: Handle potential overflow? ~4.2 GB is not unfeasable
@@ -229,13 +235,13 @@ impl MarshalArgument for Vec<u8> {
 
 #[sealed::sealed]
 impl ParseArgument for Vec<u8> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let length = bag.bytes.get_u32_ne() as usize;
         parse_vec_impl(length, bag)
     }
 }
 
-fn parse_vec_impl(length: usize, bag: &mut ArgumentBag<'_>) -> Result<Vec<u8>, ArgumentDecodeError> {
+fn parse_vec_impl(length: usize, bag: &mut ArgumentBag) -> Result<Vec<u8>, ArgumentDecodeError> {
     let padding = padding(length);
 
     if bag.bytes.len() < length + padding {
@@ -261,7 +267,7 @@ const fn padding(length: usize) -> usize {
 
 #[sealed::sealed]
 impl MarshalArgument for String {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         let mut vec = Vec::from(self);
         vec.push(b'\0');
         vec.marshal(bag);
@@ -270,14 +276,14 @@ impl MarshalArgument for String {
 
 #[sealed::sealed]
 impl ParseArgument for String {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         Option::<String>::parse(bag)?.ok_or(ArgumentDecodeError::MissingString)
     }
 }
 
 #[sealed::sealed]
 impl MarshalArgument for Option<String> {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         match self {
             Some(str) => str.marshal(bag),
             None => 0u32.marshal(bag),
@@ -287,7 +293,7 @@ impl MarshalArgument for Option<String> {
 
 #[sealed::sealed]
 impl ParseArgument for Option<String> {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let length = u32::parse(bag)? as usize;
 
         match length == 0 {
@@ -310,7 +316,7 @@ where
     E: Enumeration<R>,
     R: EnumRepr + MarshalArgument,
 {
-    fn marshal(self, bag: &mut ArgumentBag<'_>) {
+    fn marshal(self, bag: &mut ArgumentBag) {
         self.inner().to_repr().marshal(bag);
     }
 }
@@ -321,7 +327,7 @@ where
     E: Enumeration<R>,
     R: EnumRepr + ParseArgument,
 {
-    fn parse(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError> {
+    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         ParseArgument::parse(bag).map(E::from_repr).map(Into::into)
     }
 }
@@ -331,7 +337,7 @@ mod tests {
     use std::{
         assert_matches,
         marker::PhantomData,
-        os::fd::{AsRawFd, FromRawFd, IntoRawFd},
+        os::fd::{AsRawFd, FromRawFd},
     };
 
     use super::*;
@@ -366,9 +372,7 @@ mod tests {
 
     #[test]
     fn expected_opaque_object_id_err() {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         0.marshal(&mut bag);
 
@@ -406,12 +410,10 @@ mod tests {
 
     #[test]
     fn fd_fifo_encoding() {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         // SAFETY: fds not used for any syscalls
-        let (fd_0, fd_1) = unsafe { (OwnedFd::from_raw_fd(1), OwnedFd::from_raw_fd(2)) };
+        let (fd_0, fd_1) = unsafe { (Arc::new(OwnedFd::from_raw_fd(1)), Arc::new(OwnedFd::from_raw_fd(2))) };
 
         let raw_0 = fd_0.as_raw_fd();
         let raw_1 = fd_1.as_raw_fd();
@@ -419,14 +421,14 @@ mod tests {
         fd_0.marshal(&mut bag);
         fd_1.marshal(&mut bag);
 
-        let returned_fd_0 = <OwnedFd as ParseArgument>::parse(&mut bag).unwrap();
-        let returned_fd_1 = <OwnedFd as ParseArgument>::parse(&mut bag).unwrap();
+        let returned_fd_0 = <Arc<OwnedFd> as ParseArgument>::parse(&mut bag).unwrap();
+        let returned_fd_1 = <Arc<OwnedFd> as ParseArgument>::parse(&mut bag).unwrap();
 
         assert_eq!([raw_0, raw_1], [returned_fd_0.as_raw_fd(), returned_fd_1.as_raw_fd()]);
 
         // To avoid close on drop.
-        let _ = returned_fd_0.into_raw_fd();
-        let _ = returned_fd_1.into_raw_fd();
+        std::mem::forget(returned_fd_0);
+        std::mem::forget(returned_fd_1);
     }
 
     #[test]
@@ -437,9 +439,7 @@ mod tests {
 
     #[test]
     fn vec_padding() {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         let vec = vec![9];
 
@@ -467,9 +467,7 @@ mod tests {
 
     #[test]
     fn string_padding() {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         "ab".to_string().marshal(&mut bag);
 
@@ -483,12 +481,11 @@ mod tests {
 
     #[test]
     fn string_len_overflow_err() {
-        let mut bytes = BytesMut::from_iter([
+        let bytes = BytesMut::from_iter([
             5, 0, 0, 0, // length
             b'a', 0, 0, 0,
         ]);
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag { bytes, fd_buffer: VecDeque::new() };
 
         let err = String::parse(&mut bag).unwrap_err();
 
@@ -497,9 +494,7 @@ mod tests {
 
     #[test]
     fn optional_string_none_bytes() {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         Option::<String>::None.marshal(&mut bag);
 
@@ -514,10 +509,7 @@ mod tests {
     where
         T: MarshalArgument + ParseArgument + std::fmt::Debug + PartialEq + Clone,
     {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-
-        let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag::new();
 
         value.clone().marshal(&mut bag);
 

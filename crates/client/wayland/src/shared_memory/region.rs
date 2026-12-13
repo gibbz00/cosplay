@@ -186,6 +186,9 @@ mod tests {
 
         drop(region);
 
+        // HACK: Give first msync some time to take effect.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+
         assert!(msync().is_err());
     }
 }

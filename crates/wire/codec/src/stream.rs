@@ -1,6 +1,6 @@
-use std::{collections::VecDeque, os::fd::OwnedFd};
+use std::sync::Arc;
 
-use cosplay_ancillary::AncillaryBuffer;
+use cosplay_ancillary::{AncillaryReadBuffer, AncillaryWriteBuffer};
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::codec::{FramedRead, FramedWrite};
@@ -24,7 +24,7 @@ impl<W> WaylandMessageSink<W> {
     }
 }
 
-impl<W: AsyncWrite + AncillaryBuffer + Unpin> WaylandMessageSink<W> {
+impl<W: AsyncWrite + AncillaryWriteBuffer + Unpin> WaylandMessageSink<W> {
     /// Send (and flush) a concrete wayland message.
     pub async fn send_concrete<M: Message + EncodeMessage>(
         &mut self,
@@ -43,7 +43,7 @@ impl<W: AsyncWrite + AncillaryBuffer + Unpin> WaylandMessageSink<W> {
 
         // Overwrite makes sure any previous file descriptors
         // aren't included the new message to send.
-        *self.frame_writer.get_mut().file_descriptors() = fd_buffer;
+        self.frame_writer.get_mut().set_descriptors(fd_buffer);
 
         // Flushing (over just feed) guarantees that file descriptors
         // forwarded in previously fed messages, which would make them
@@ -69,7 +69,7 @@ impl<R> WaylandMessageStream<R> {
     }
 }
 
-impl<R: AsyncRead + AncillaryBuffer + Unpin> WaylandMessageStream<R> {
+impl<R: AsyncRead + AncillaryReadBuffer + Unpin> WaylandMessageStream<R> {
     /// Receive an opaque wayland message.
     ///
     /// Most users will then want to call [`OpaqueMessage::matches`] and
@@ -82,57 +82,12 @@ impl<R: AsyncRead + AncillaryBuffer + Unpin> WaylandMessageStream<R> {
 
             // Drain entire file descriptor buffer to ensure they
             // aren't mistaken for belonging to the next frame.
-            let fd_buffer = std::mem::take(self.frame_reader.get_mut().file_descriptors());
+            let fd_buffer = self.frame_reader.get_mut().get_descriptors().into_iter().map(Arc::new).collect();
 
             let object_id = OpaqueObjectId(object_id);
             let message = OpaqueMessage { object_id, op_code, argument_buffer, fd_buffer };
 
             Ok(message)
         })
-    }
-}
-
-/// In-memory buffer backed by Vec usable by both [`WaylandMessageSink`] and
-/// [`WaylandMessageStream`].
-///
-/// Mostly useful for testing message passing without needing to use actual Unix sockets.
-#[derive(Default)]
-pub struct WaylandMemoryBuffer {
-    bytes: Vec<u8>,
-    fd_buffer: VecDeque<OwnedFd>,
-}
-
-impl AsyncRead for WaylandMemoryBuffer {
-    fn poll_read(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &mut tokio::io::ReadBuf<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        let bytes = std::mem::take(&mut self.bytes);
-        std::pin::pin!(bytes.as_slice()).poll_read(cx, buf)
-    }
-}
-
-impl AsyncWrite for WaylandMemoryBuffer {
-    fn poll_write(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &[u8],
-    ) -> std::task::Poll<std::io::Result<usize>> {
-        std::pin::pin!(&mut self.bytes).poll_write(cx, buf)
-    }
-
-    fn poll_flush(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::pin!(&mut self.bytes).poll_flush(cx)
-    }
-
-    fn poll_shutdown(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<std::io::Result<()>> {
-        std::pin::pin!(&mut self.bytes).poll_shutdown(cx)
-    }
-}
-
-impl AncillaryBuffer for WaylandMemoryBuffer {
-    fn file_descriptors(&mut self) -> &mut VecDeque<OwnedFd> {
-        &mut self.fd_buffer
     }
 }

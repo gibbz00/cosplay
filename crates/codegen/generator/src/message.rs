@@ -109,7 +109,7 @@ impl MessageItem {
 
         quote! {
             impl ::cosplay_codec::EncodeMessage for #ident {
-                fn encode(self, _bag: &mut ::cosplay_codec::ArgumentBag<'_>) {
+                fn encode(self, _bag: &mut ::cosplay_codec::ArgumentBag) {
                     #(#fields)*
                 }
             }
@@ -135,7 +135,7 @@ impl MessageItem {
 
         quote! {
             impl ::cosplay_codec::DecodeMessage for #ident {
-                fn decode(_bag: &mut ::cosplay_codec::ArgumentBag<'_>) -> Result<Self, ::cosplay_codec::ArgumentDecodeError> {
+                fn decode(_bag: &mut ::cosplay_codec::ArgumentBag) -> Result<Self, ::cosplay_codec::ArgumentDecodeError> {
                     Ok(#body)
                 }
             }
@@ -189,7 +189,7 @@ impl ArgumentItem {
     fn variant_type(variant: ArgumentVariant, ctx: MessageContext) -> proc_macro2::TokenStream {
         return match variant {
             ArgumentVariant::Array => quote! { ::std::vec::Vec<u8> },
-            ArgumentVariant::Fd => quote! { ::std::os::fd::OwnedFd },
+            ArgumentVariant::Fd => quote! { ::std::sync::Arc<::std::os::fd::OwnedFd> },
             ArgumentVariant::I32 { enumeration } => match enumeration {
                 Some(path) => Self::enum_path(ctx.interface_name, path, ctx.external_interfaces, ctx.name_mappings, true),
                 None => quote! { i32 },

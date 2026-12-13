@@ -3,6 +3,7 @@ use std::{
     io::{IoSlice, IoSliceMut},
     mem::MaybeUninit,
     os::fd::{AsFd, OwnedFd},
+    sync::Arc,
     task::{Context, Poll},
 };
 
@@ -75,9 +76,9 @@ impl UnixStreamSocket {
         &self,
         cx: &mut Context<'_>,
         bufs: &[IoSlice<'_>],
-        fd_buffer: &mut VecDeque<OwnedFd>,
+        fd_buffer: &mut VecDeque<Arc<OwnedFd>>,
     ) -> Poll<std::io::Result<usize>> {
-        let outbound_fds = fd_buffer.iter().map(OwnedFd::as_fd).collect::<Vec<_>>();
+        let outbound_fds = fd_buffer.iter().map(|fd| fd.as_fd()).collect::<Vec<_>>();
 
         loop {
             let mut guard = std::task::ready!(self.inner.poll_write_ready(cx))?;

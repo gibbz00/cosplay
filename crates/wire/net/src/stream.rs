@@ -30,7 +30,7 @@ use crate::*;
 pub struct UnixStream<const S: usize> {
     socket: UnixStreamSocket,
     inbound_fds: VecDeque<OwnedFd>,
-    outbound_fds: VecDeque<OwnedFd>,
+    outbound_fds: VecDeque<Arc<OwnedFd>>,
 }
 
 impl<const S: usize> UnixStream<S> {
@@ -50,11 +50,11 @@ impl<const S: usize> UnixStream<S> {
         Self::new_impl(fd)
     }
 
-    pub fn pop_inbound(&mut self) -> Option<OwnedFd> {
+    pub(crate) fn pop_inbound(&mut self) -> Option<OwnedFd> {
         self.inbound_fds.pop_front()
     }
 
-    pub fn push_outbound(&mut self, fd: OwnedFd) {
+    pub(crate) fn push_outbound(&mut self, fd: Arc<OwnedFd>) {
         self.outbound_fds.push_back(fd);
     }
 
@@ -72,7 +72,7 @@ impl<const S: usize> UnixStream<S> {
 
     /// Invariants: The file descriptor points to a *connected* unix domain
     /// socket stream in non-blocking mode and close on exec.
-    fn new_impl(fd: OwnedFd) -> std::io::Result<Self> {
+    pub(crate) fn new_impl(fd: OwnedFd) -> std::io::Result<Self> {
         AsyncFd::new(fd).map(|inner| Self {
             socket: UnixStreamSocket { inner },
             inbound_fds: Default::default(),
@@ -113,7 +113,7 @@ impl<const S: usize> tokio::io::AsyncWrite for UnixStream<S> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Read;
+    use std::{io::Read, os::fd::FromRawFd};
 
     use rustix::cmsg_space;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -152,7 +152,7 @@ mod tests {
 
         let (mut channel_reader, channel_writer) = mock_pair();
 
-        writer.push_outbound(channel_writer.socket.inner.into_inner());
+        writer.push_outbound(Arc::new(channel_writer.socket.inner.into_inner()));
         writer.write_u8(1).await.unwrap();
 
         let mut received_string = String::new();
@@ -171,8 +171,8 @@ mod tests {
 
         let (mut reader, mut writer) = mock_pair();
 
-        writer.push_outbound(first);
-        writer.push_outbound(second);
+        writer.push_outbound(Arc::new(first));
+        writer.push_outbound(Arc::new(second));
         writer.write_u8(1).await.unwrap();
 
         reader.read_u8().await.unwrap();
@@ -227,8 +227,8 @@ mod tests {
 
         let (mut _reader, mut writer) = mock_pair_impl::<0>();
 
-        writer.push_outbound(first);
-        writer.push_outbound(second);
+        writer.push_outbound(Arc::new(first));
+        writer.push_outbound(Arc::new(second));
 
         let error = writer.write_u8(1).await.unwrap_err();
 
@@ -244,8 +244,8 @@ mod tests {
         let mut writer = UnixStream::<{ cmsg_space!(ScmRights(2)) }>::new_impl(writer_fd).unwrap();
         let mut reader = UnixStream::<0>::new_impl(reader_fd).unwrap();
 
-        writer.push_outbound(first);
-        writer.push_outbound(second);
+        writer.push_outbound(Arc::new(first));
+        writer.push_outbound(Arc::new(second));
         writer.write_u8(1).await.unwrap();
 
         let read_error = reader.read_u8().await.unwrap_err();

@@ -26,3 +26,17 @@ pub type WaylandUnixStreamReadHalf = UnixStreamReadHalf<FD_BUFFER_SIZE>;
 
 /// Write half returned from [`WaylandUnixStream::into_split`].
 pub type WaylandUnixStreamWriteHalf = UnixStreamWriteHalf<FD_BUFFER_SIZE>;
+
+pub fn new_pair<'fd>() -> std::io::Result<(WaylandUnixStream, WaylandUnixStream)> {
+    let (left, right) = rustix::net::socketpair(
+        rustix::net::AddressFamily::UNIX,
+        rustix::net::SocketType::STREAM,
+        rustix::net::SocketFlags::NONBLOCK | rustix::net::SocketFlags::CLOEXEC,
+        None,
+    )?;
+
+    let left = UnixStream::new_impl(left)?;
+    let right = UnixStream::new_impl(right)?;
+
+    Ok((left, right))
+}

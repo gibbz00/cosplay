@@ -22,9 +22,9 @@ impl<const S: usize> tokio::io::AsyncRead for UnixStreamReadHalf<S> {
     }
 }
 
-impl<const S: usize> cosplay_ancillary::AncillaryBuffer for UnixStreamReadHalf<S> {
-    fn file_descriptors(&mut self) -> &mut VecDeque<OwnedFd> {
-        &mut self.inbound_fds
+impl<const S: usize> cosplay_ancillary::AncillaryReadBuffer for UnixStreamReadHalf<S> {
+    fn get_descriptors(&mut self) -> impl IntoIterator<Item = OwnedFd> {
+        std::mem::take(&mut self.inbound_fds)
     }
 }
 
@@ -34,12 +34,12 @@ impl<const S: usize> cosplay_ancillary::AncillaryBuffer for UnixStreamReadHalf<S
 pub struct UnixStreamWriteHalf<const S: usize> {
     pub(super) shutdown_on_drop: bool,
     pub(super) socket: Arc<UnixStreamSocket>,
-    pub(super) outbound_fds: VecDeque<OwnedFd>,
+    pub(super) outbound_fds: VecDeque<Arc<OwnedFd>>,
 }
 
-impl<const S: usize> cosplay_ancillary::AncillaryBuffer for UnixStreamWriteHalf<S> {
-    fn file_descriptors(&mut self) -> &mut VecDeque<OwnedFd> {
-        &mut self.outbound_fds
+impl<const S: usize> cosplay_ancillary::AncillaryWriteBuffer for UnixStreamWriteHalf<S> {
+    fn set_descriptors(&mut self, fds: impl IntoIterator<Item = Arc<OwnedFd>>) {
+        self.outbound_fds = fds.into_iter().collect()
     }
 }
 

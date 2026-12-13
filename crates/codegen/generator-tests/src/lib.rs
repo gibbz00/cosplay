@@ -183,13 +183,17 @@ mod tests {
     }
 
     async fn roundtrip_message<M: Message + EncodeMessage + DecodeMessage>(message: M) -> M {
+        let (left, right) = cosplay_net::new_pair().unwrap();
+        let (_left_read, left_write) = left.into_split();
+        let (right_read, _right_write) = right.into_split();
+
         let object_id = ObjectId::new(OpaqueObjectId::new(1));
 
-        let mut sink = WaylandMessageSink::new(WaylandMemoryBuffer::default());
+        let mut sink = WaylandMessageSink::new(left_write);
 
-        sink.send_concrete(object_id, message).await.unwrap();
+        sink.send_concrete::<M>(object_id, message).await.unwrap();
 
-        let mut stream = WaylandMessageStream::new(sink.into_inner());
+        let mut stream = WaylandMessageStream::new(right_read);
 
         let received_message = stream.receive_opaque().await.unwrap().unwrap();
         received_message.matches::<M>(object_id).unwrap();
@@ -203,13 +207,17 @@ mod tests {
     where
         M::Interface: Inbound<D>,
     {
-        let object_id = ObjectId::new(OpaqueObjectId::new(1));
+        let (left, right) = cosplay_net::new_pair().unwrap();
+        let (_left_read, left_write) = left.into_split();
+        let (right_read, _right_write) = right.into_split();
 
-        let mut sink = WaylandMessageSink::new(WaylandMemoryBuffer::default());
+        let object_id = ObjectId::<M::Interface>::new(OpaqueObjectId::new(1));
 
-        sink.send_concrete(object_id, message).await.unwrap();
+        let mut sink = WaylandMessageSink::new(left_write);
 
-        let mut stream = WaylandMessageStream::new(sink.into_inner());
+        sink.send_concrete::<M>(object_id, message).await.unwrap();
+
+        let mut stream = WaylandMessageStream::new(right_read);
 
         let message = stream.receive_opaque().await.unwrap().unwrap();
 

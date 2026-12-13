@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, os::fd::OwnedFd};
+use std::{collections::VecDeque, os::fd::OwnedFd, sync::Arc};
 
 use bytes::BytesMut;
 
@@ -10,7 +10,7 @@ pub struct OpaqueMessage {
     pub(crate) object_id: OpaqueObjectId,
     pub(crate) op_code: u16,
     pub(crate) argument_buffer: BytesMut,
-    pub(crate) fd_buffer: VecDeque<OwnedFd>,
+    pub(crate) fd_buffer: VecDeque<Arc<OwnedFd>>,
 }
 
 /// Returned from [`OpaqueMessage::matches`]
@@ -57,19 +57,14 @@ impl OpaqueMessage {
 
     /// Create a new opaque message from a concrete [`Message`].
     pub fn from_concrete<M: Message + EncodeMessage>(object_id: ObjectId<M::Interface>, message: M) -> Self {
-        let mut bytes = BytesMut::new();
-        let mut fd_buffer = VecDeque::new();
-
-        {
-            let mut bag = ArgumentBag { bytes: &mut bytes, fd_buffer: &mut fd_buffer };
-            message.encode(&mut bag);
-        }
+        let mut bag = ArgumentBag::new();
+        message.encode(&mut bag);
 
         Self {
             object_id: object_id.as_opaque(),
             op_code: M::OP_CODE,
-            argument_buffer: bytes,
-            fd_buffer,
+            argument_buffer: bag.bytes,
+            fd_buffer: bag.fd_buffer,
         }
     }
 
@@ -79,9 +74,9 @@ impl OpaqueMessage {
     /// the contained object_id points to the corresponding [`Message::Interface`]. Users are
     /// encouraged to call first [`OpaqueMessage::matches`] for that part.
     pub fn into_concrete<M: DecodeMessage>(self) -> Result<M, ArgumentDecodeError> {
-        let Self { mut argument_buffer, mut fd_buffer, .. } = self;
+        let Self { argument_buffer, fd_buffer, .. } = self;
 
-        let mut bag = ArgumentBag { bytes: &mut argument_buffer, fd_buffer: &mut fd_buffer };
+        let mut bag = ArgumentBag { bytes: argument_buffer, fd_buffer };
 
         let message = M::decode(&mut bag)?;
 

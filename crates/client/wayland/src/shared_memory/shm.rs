@@ -1,4 +1,4 @@
-use std::{collections::HashSet, num::NonZeroUsize};
+use std::{collections::HashSet, num::NonZeroUsize, sync::Arc};
 
 use cosplay_agent::geometry::Dimensions;
 use cosplay_core_client::*;
@@ -142,6 +142,8 @@ impl ShmHandle {
         let len = NonZeroUsize::new(size as usize).ok_or(CreateShmBufferError::ZeroSized)?;
 
         let (shm_ptr, fd) = ShmRegion::new(len)?;
+
+        let fd = Arc::new(fd);
 
         let raw_pool_handle = self
             .inner

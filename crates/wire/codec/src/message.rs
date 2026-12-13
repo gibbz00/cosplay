@@ -22,11 +22,11 @@ pub trait Message {
 /// Serialize a [`Message`] into an opaque argument bag.
 pub trait EncodeMessage {
     #[allow(missing_docs)]
-    fn encode(self, bag: &mut ArgumentBag<'_>);
+    fn encode(self, bag: &mut ArgumentBag);
 }
 
 /// Deserialize a [`Message`] from an opaque argument bag.
 pub trait DecodeMessage: Sized {
     #[allow(missing_docs)]
-    fn decode(bag: &mut ArgumentBag<'_>) -> Result<Self, ArgumentDecodeError>;
+    fn decode(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError>;
 }

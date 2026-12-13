@@ -100,9 +100,9 @@ async fn animate(
         fill(&mut back_buffer, timestamp_to_period(timestamp));
         front_buffer = back_buffer;
 
-        // Expecting this to be about the roundtrip duration commit request + compositor memcopy + release
-        // event. Local testing showed a value of about 1ms. Which is well below the limit of ~16ms for 60
-        // FPS.
+        // Expecting this to be about the roundtrip duration commit request + compositor memcopy +
+        // release event. Local testing showed a value of about 1ms. Which is well below the limit
+        // of ~16ms for 60 FPS.
         back_buffer = committed_buffer.expect("Surface attached with null buffer.").release().await?;
 
         // Wait for when the callback suggests that we should commit a new frame.

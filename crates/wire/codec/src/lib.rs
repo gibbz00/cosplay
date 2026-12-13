@@ -30,7 +30,7 @@ mod opaque_message;
 pub use opaque_message::{OpapueMessageMismatchError, OpaqueMessage};
 
 mod interface;
-pub use interface::{ReleaseRequest, Interface};
+pub use interface::{Interface, ReleaseRequest};
 
 mod inbound;
 pub use inbound::{Direction, Event, Inbound, IntoInboundError, Request};
@@ -38,4 +38,4 @@ pub use inbound::{Direction, Event, Inbound, IntoInboundError, Request};
 // Combines layer 1 to 3 into one cohesive API.
 
 mod stream;
-pub use stream::{WaylandMemoryBuffer, WaylandMessageSink, WaylandMessageStream};
+pub use stream::{WaylandMessageSink, WaylandMessageStream};
