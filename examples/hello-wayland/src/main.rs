@@ -1,14 +1,17 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_core_client::{RegistryHandle, SyncHandle};
-use cosplay_protocols_wayland::wl_shm::PixelFormat;
+use cosplay_core_client::{RegistryHandle, RequestError, SyncHandle};
+use cosplay_protocols_wayland::{
+    wl_pointer::{Button, ButtonState, WlPointerEvent},
+    wl_shm::PixelFormat,
+};
 use cosplay_wayland_client::{
-    compositor::CompositorHandle,
-    seat::{PointerHandle, SeatHandle},
+    compositor::{CompositorHandle, Empty},
+    seat::SeatHandle,
     shared_memory::ShmHandle,
 };
-use cosplay_xdg_shell_client::{TopLevelState, XdgWmBaseGlobal};
+use cosplay_xdg_shell_client::{TopLevelState, ToplevelHandle, XdgWmBaseGlobal};
 
 mod cat;
 use cat::CatImage;
@@ -46,18 +49,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // object destructors to be sent.
     let (mut toplevel, _committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
 
-    let mut wl_seat_handle = registry_handle.bind::<SeatHandle>()?;
+    let mut seat = registry_handle.bind::<SeatHandle>()?;
 
     // Sync roundtrip to ensure seat capability exchange has finished.
     sync_handle.sync().await?;
 
-    let mut pointer = wl_seat_handle.get_pointer()?;
+    let mut pointer = seat.get_pointer()?;
 
     loop {
         tokio::select! {
             pointer_message = pointer.next_event() => {
                 let event = pointer_message?;
-                tracing::info!(?event, "Received pointer event.")
+                handle_pointer_event(event, &seat, &toplevel)?;
             }
 
             toplevel_message = toplevel.next_state() => {
@@ -85,4 +88,18 @@ async fn create_shm_handle(
     shm_handle.sync_supported_formats()?;
 
     Ok(shm_handle)
+}
+
+fn handle_pointer_event(event: WlPointerEvent, seat: &SeatHandle, top_level: &ToplevelHandle<Empty>) -> Result<(), RequestError> {
+    // From <linux/input-event-codes.h>
+    const BTN_LEFT: u32 = 0x110;
+
+    if let WlPointerEvent::Button(Button { serial, button, state, .. }) = event
+        && button == BTN_LEFT
+        && state.inner() == ButtonState::Pressed
+    {
+        top_level.interactive_move(seat, serial)?;
+    }
+
+    Ok(())
 }

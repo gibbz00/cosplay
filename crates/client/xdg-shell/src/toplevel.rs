@@ -3,9 +3,14 @@ use std::{collections::HashSet, hash::Hash};
 use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::Enumeration;
 use cosplay_core_client::{ObjectEventsError, RequestError, ScopedObjectHandle};
-use cosplay_protocols_xdg_shell::{xdg_surface::*, xdg_toplevel::*, xdg_wm_base::GetXdgSurface};
+use cosplay_protocols_xdg_shell::{
+    xdg_surface::{self, XdgSurface, XdgSurfaceEvent},
+    xdg_toplevel::{self, XdgToplevel, XdgToplevelEvent},
+    xdg_wm_base::GetXdgSurface,
+};
 use cosplay_wayland_client::{
     compositor::{CompositorHandle, Empty, Pending, SurfaceHandle},
+    seat::SeatHandle,
     shared_memory::{Available, Committed, ShmBuffer},
 };
 
@@ -36,6 +41,18 @@ pub enum ToplevelCreateError {
     Close,
 }
 
+impl<S> ToplevelHandle<S> {
+    // TODO: Can it be assumed that moves are allowed regardless of surface state?
+    pub fn interactive_move(
+        &self,
+        seat: &SeatHandle,
+        // IMPROVEMENT: Newtype around serial?
+        serial: u32,
+    ) -> Result<(), RequestError> {
+        self.toplevel.request().enqueue(xdg_toplevel::Move { seat: seat.id(), serial })
+    }
+}
+
 impl ToplevelHandle<Empty> {
     pub(super) async fn new(base_handle: &WmBaseHandle, compositor_handle: &CompositorHandle) -> Result<Self, ToplevelCreateError> {
         // IMPROVEMENT: log and improve error messaging?
@@ -52,7 +69,7 @@ impl ToplevelHandle<Empty> {
             .request_handle
             .init_subobject(|id| GetXdgSurface { id, surface: wayland_surface.id() })?;
 
-        let toplevel = xdg_surface.request().init_subobject(|id| GetToplevel { id })?;
+        let toplevel = xdg_surface.request().init_subobject(|id| xdg_surface::GetToplevel { id })?;
 
         // "After creating a role-specific object and setting it up (e.g. by sending the title, app
         // ID, size constraints, parent, etc), the client must perform an initial commit without any
@@ -75,7 +92,7 @@ impl ToplevelHandle<Empty> {
                 // to send any meaningful changes until after the first buffer
                 // is attached and committed.
 
-                this.xdg_surface.request().enqueue(AckConfigure { serial: serial.0 })?;
+                this.xdg_surface.request().enqueue(xdg_surface::AckConfigure { serial: serial.0 })?;
 
                 Ok(this)
             }
@@ -133,9 +150,9 @@ pub struct ToplevelConfigChange {
     /// Recommended surface size.
     pub size_hint: Option<Dimensions>,
     /// From `xdg_toplevel::configure`
-    pub states: HashSet<State>,
+    pub states: HashSet<xdg_toplevel::State>,
     /// From `xdg_toplevel::wm_capabilities`
-    pub capabilities: HashSet<WmCapability>,
+    pub capabilities: HashSet<xdg_toplevel::WmCapability>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -148,15 +165,15 @@ pub enum ToplevelStateError {
 
 impl<S> ToplevelHandle<S> {
     pub fn set_title(&self, title: impl Into<String>) -> Result<(), RequestError> {
-        self.toplevel.request().enqueue(SetTitle { title: title.into() })
+        self.toplevel.request().enqueue(xdg_toplevel::SetTitle { title: title.into() })
     }
 
     pub fn set_app_id(&self, app_id: impl Into<String>) -> Result<(), RequestError> {
-        self.toplevel.request().enqueue(SetAppId { app_id: app_id.into() })
+        self.toplevel.request().enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
     }
 
     pub fn ack_configure(&self, serial: ToplevelConfigSerial) -> Result<(), RequestError> {
-        self.xdg_surface.request().enqueue(AckConfigure { serial: serial.0 })
+        self.xdg_surface.request().enqueue(xdg_surface::AckConfigure { serial: serial.0 })
     }
 
     /// Will only wait if config context events have been received, but not the final
@@ -246,10 +263,10 @@ impl<S> ToplevelHandle<S> {
                     // like such an oversight. Sigh.
                     config_change.states = parse_enum_array(states);
                 }
-                XdgToplevelEvent::ConfigureBounds(ConfigureBounds { width, height }) => {
+                XdgToplevelEvent::ConfigureBounds(xdg_toplevel::ConfigureBounds { width, height }) => {
                     config_change.size_hint = new_dimensions(width, height)?;
                 }
-                XdgToplevelEvent::WmCapabilities(WmCapabilities { capabilities }) => {
+                XdgToplevelEvent::WmCapabilities(xdg_toplevel::WmCapabilities { capabilities }) => {
                     config_change.capabilities = parse_enum_array(capabilities);
                 }
             }
@@ -297,7 +314,10 @@ fn parse_enum_array<T: Eq + Hash + Enumeration<u32>>(bytes: Vec<u8>) -> HashSet<
 mod tests {
     use cosplay_core_client::TestDriver;
     use cosplay_protocols_wayland::wl_surface;
-    use cosplay_protocols_xdg_shell::{xdg_surface, xdg_toplevel};
+    use cosplay_protocols_xdg_shell::{
+        xdg_surface::GetToplevel,
+        xdg_toplevel::{State, WmCapability},
+    };
 
     use super::*;
 

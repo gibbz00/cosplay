@@ -1,4 +1,4 @@
-use cosplay_codec::Interface;
+use cosplay_codec::{Interface, ObjectId};
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::wl_seat::{Capability, WlSeat, WlSeatEvent};
 
@@ -40,6 +40,10 @@ pub enum SeatGetInputError {
 }
 
 impl SeatHandle {
+    pub fn id(&self) -> ObjectId<WlSeat> {
+        self.inner.id()
+    }
+
     pub fn get_pointer(&mut self) -> Result<PointerHandle, SeatGetInputError> {
         self.get_device_impl()
     }

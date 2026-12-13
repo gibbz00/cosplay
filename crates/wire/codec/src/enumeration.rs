@@ -24,6 +24,7 @@ use std::marker::PhantomData;
 pub struct EnumArg<E, R>(E, PhantomData<R>);
 
 impl<E, R> EnumArg<E, R> {
+    // TODO: Consider implementing Deref for this instead.
     /// Retrieve then underlying enum from the arg wrapper.
     pub fn inner(self) -> E {
         self.0
