@@ -1,11 +1,8 @@
-use std::{collections::HashSet, num::NonZeroUsize, sync::Arc};
+use std::collections::HashSet;
 
 use cosplay_agent::geometry::Dimensions;
 use cosplay_core_client::*;
-use cosplay_protocols_wayland::{
-    wl_shm::{self, PixelFormat, WlShm},
-    wl_shm_pool,
-};
+use cosplay_protocols_wayland::wl_shm::{self, PixelFormat, WlShm};
 
 use crate::*;
 
@@ -55,12 +52,8 @@ impl ShmHandle {
 pub enum CreateShmBufferError {
     #[error("Format not processed from a `wl_shm::format` event.")]
     UnsupportedPixelFormat,
-    #[error("Bytes per pixel for format not known.")]
-    UnknownPixelDensity,
-    #[error("Requested size does not fit into protocol message argument.")]
-    SizeOverflow,
-    #[error("Requested size can not be zero.")]
-    ZeroSized,
+    #[error("Invalid buffer size parameters provided: {0}")]
+    SizeError(#[from] BufferSizeError),
     #[error("Failed to create shared memory region: {0}")]
     CreateShmPtr(#[from] CreateShmRegionError),
     #[error("Failed to request `wl_shm::create_pool`.")]
@@ -130,33 +123,17 @@ impl ShmHandle {
             return Err(CreateShmBufferError::UnsupportedPixelFormat);
         }
 
-        // i32 used used in the wire protocol but doesn't make
-        // sense to be negative from a user's standpoint.
-        let height = dimensions.height as i32;
-        let width = dimensions.width as i32;
-        let bytes_per_pixel = cosplay_agent::pixel_format::bytes_per_pixel(format).ok_or(CreateShmBufferError::UnknownPixelDensity)?;
-        // u16 * u8 can't overflow a i32.
-        let stride = width * (bytes_per_pixel as i32);
-        let size = stride.checked_mul(height).ok_or(CreateShmBufferError::SizeOverflow)?;
+        let size_parameters = BufferSizeParameters::new(dimensions, format)?;
 
-        let len = NonZeroUsize::new(size as usize).ok_or(CreateShmBufferError::ZeroSized)?;
-
-        let (shm_ptr, fd) = ShmRegion::new(len)?;
-
-        let fd = Arc::new(fd);
+        let shm_region = ShmRegion::new(size_parameters.len)?;
 
         let raw_pool_handle = self
             .inner
             .request()
-            .init_subobject(|id| wl_shm::CreatePool { id, fd, size })
+            .init_subobject(|id| wl_shm::CreatePool { id, fd: shm_region.clone_fd(), size: size_parameters.size })
             .map_err(CreateShmBufferError::CreatePool)?;
 
-        let raw_buffer_handle = raw_pool_handle
-            .request()
-            .init_subobject(|id| wl_shm_pool::CreateBuffer { id, offset: 0, width, height, stride, format: format.into() })
-            .map_err(CreateShmBufferError::CreateBuffer)?;
-
-        Ok(ShmBuffer::new(dimensions, raw_pool_handle, raw_buffer_handle, shm_ptr))
+        ShmBuffer::new(format, dimensions, &size_parameters, raw_pool_handle.into(), shm_region).map_err(CreateShmBufferError::CreateBuffer)
     }
 }
 
@@ -215,7 +192,8 @@ mod tests {
         let error = shm_handle
             .create_shm_buffer(Dimensions { width: 0, height: 0 }, PixelFormat::Other(0))
             .unwrap_err();
-        assert_matches!(error, CreateShmBufferError::UnknownPixelDensity);
+
+        assert_matches!(error, CreateShmBufferError::SizeError(BufferSizeError::UnknownPixelDensity));
     }
 
     #[test]
@@ -227,7 +205,7 @@ mod tests {
 
         assert_matches!(
             shm_handle.create_shm_buffer(Dimensions { width: u16::MAX, height: u16::MAX }, PixelFormat::Y8),
-            Err(CreateShmBufferError::SizeOverflow)
+            Err(CreateShmBufferError::SizeError(BufferSizeError::SizeOverflow))
         );
     }
 

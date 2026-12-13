@@ -2,8 +2,12 @@ use std::marker::PhantomData;
 
 use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::ObjectId;
-use cosplay_core_client::{ObjectEventsError, ObjectHandle, ScopedObjectHandle};
-use cosplay_protocols_wayland::{wl_buffer::WlBuffer, wl_shm_pool::WlShmPool};
+use cosplay_core_client::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
+use cosplay_protocols_wayland::{
+    wl_buffer::{self, WlBuffer},
+    wl_shm::PixelFormat,
+    wl_shm_pool::{self, CreateBuffer, WlShmPool},
+};
 
 use crate::*;
 
@@ -19,6 +23,7 @@ pub struct Available {
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
 
+    pixel_format: PixelFormat,
     dimensions: Dimensions,
 
     pool_handle: ScopedObjectHandle<WlShmPool>,
@@ -52,25 +57,54 @@ impl<S> ShmBuffer<S> {
 
 impl ShmBuffer<Available> {
     pub(super) fn new(
+        pixel_format: PixelFormat,
         dimensions: Dimensions,
-        pool_handle: ObjectHandle<WlShmPool>,
+        size_parameters: &BufferSizeParameters,
+        pool_handle: ScopedObjectHandle<WlShmPool>,
+        region: ShmRegion,
+    ) -> Result<Self, RequestError> {
+        let buffer_handle = Self::create_buffer_request(&pool_handle, pixel_format, size_parameters)?;
+        Ok(Self::from_parts(pixel_format, dimensions, pool_handle, buffer_handle, region))
+    }
+
+    fn from_parts(
+        pixel_format: PixelFormat,
+        dimensions: Dimensions,
+        pool_handle: ScopedObjectHandle<WlShmPool>,
         buffer_handle: ObjectHandle<WlBuffer>,
         region: ShmRegion,
     ) -> Self {
         Self {
+            pixel_format,
             dimensions,
             state_marker: PhantomData,
-            pool_handle: pool_handle.into(),
+            pool_handle,
             buffer_handle: buffer_handle.into(),
             region,
         }
     }
 
+    pub(super) fn create_buffer_request(
+        pool_handle: &ObjectHandle<WlShmPool>,
+        pixel_format: PixelFormat,
+        size_parameters: &BufferSizeParameters,
+    ) -> Result<ObjectHandle<WlBuffer>, RequestError> {
+        pool_handle.request().init_subobject(|id| CreateBuffer {
+            id,
+            offset: 0,
+            width: size_parameters.width,
+            height: size_parameters.height,
+            stride: size_parameters.stride,
+            format: pixel_format.into(),
+        })
+    }
+
     /// Expected to only be called in [`SurfaceHandle::<Pending>::commit`].
     pub(crate) fn committed(self) -> ShmBuffer<Committed> {
-        let Self { dimensions, pool_handle, buffer_handle, region, .. } = self;
+        let Self { pixel_format, dimensions, pool_handle, buffer_handle, region, .. } = self;
 
         ShmBuffer {
+            pixel_format,
             state_marker: PhantomData,
             dimensions,
             pool_handle,
@@ -84,8 +118,11 @@ impl ShmBuffer<Available> {
 ///
 /// # Safety
 ///
-/// Server should only read from buffer if the buffer is committed. This invariant is ensured by
-/// returning said buffer as `Shmbuffer<Committed>` from `SurfaceHandle::commit`.
+/// Server should only read from buffer if the buffer is committed. This
+/// invariant is ensured by returning said buffer as `Shmbuffer<Committed>` from
+/// `SurfaceHandle::commit`. Conversely, `ShmBuffer<Available>` represents a
+/// state in which the client can expect exclusive read write to the internally
+/// held shared memory mapped region.
 impl ShmBuffer<Available> {
     /// # Panics
     ///
@@ -99,6 +136,41 @@ impl ShmBuffer<Available> {
         // SAFETY: See safety section of implementation block comment.
         unsafe { self.region.as_mut_slice() }
     }
+
+    /// Takes ownership of self to prevent the buffer from being reused in a semi-broken state in
+    /// case of an resize error.
+    //
+    // IMPROVEMENT: Support changing pixel format on resize? Would require
+    // re-check of supported formats from wl_shm. (Using an additional resize
+    // which takes shm by reference?)
+    pub fn resize(mut self, dimensions: Dimensions) -> Result<Self, BufferResizeError> {
+        if self.dimensions == dimensions {
+            return Ok(self);
+        }
+
+        // NB: Do not continue if destroy fails. Unscope therefore
+        // the object to send a singular *fallible* destroy request.
+        self.buffer_handle
+            .unscope()
+            .request()
+            .enqueue(wl_buffer::Destroy)
+            .map_err(BufferResizeError::DestroyRequest)?;
+
+        let size_parameters = BufferSizeParameters::new(dimensions, self.pixel_format)?;
+
+        if self.region.len() < size_parameters.len.get() {
+            // SAFETY: See safety section of implementation block comment.
+            unsafe { self.region.resize(size_parameters.len)? };
+
+            // TODO: Force sync to prevent client read/writes before server has finished mremap?
+            self.pool_handle
+                .request()
+                .enqueue(wl_shm_pool::Resize { size: size_parameters.size })
+                .map_err(BufferResizeError::ResizeRequest)?;
+        }
+
+        Self::new(self.pixel_format, dimensions, &size_parameters, self.pool_handle, self.region).map_err(BufferResizeError::CreateRequest)
+    }
 }
 
 impl ShmBuffer<Committed> {
@@ -107,9 +179,10 @@ impl ShmBuffer<Committed> {
         // wl_buffer interface is frozen to one event, no need to match on them.
         self.buffer_handle.event().recv().await?;
 
-        let Self { dimensions, pool_handle, buffer_handle, region, .. } = self;
+        let Self { pixel_format, dimensions, pool_handle, buffer_handle, region, .. } = self;
 
         Ok(ShmBuffer {
+            pixel_format,
             state_marker: PhantomData,
             dimensions,
             pool_handle,
@@ -152,9 +225,15 @@ mod tests {
         let pool_id = wl_shm_pool.id();
         let buffer_id = wl_buffer.id();
 
-        let (shm_ptr, _fd) = ShmRegion::new(NonZeroUsize::new(1).unwrap()).unwrap();
+        let shm_ptr = ShmRegion::new(NonZeroUsize::new(1).unwrap()).unwrap();
 
-        let shm_buffer = ShmBuffer::new(Dimensions { width: 0, height: 0 }, wl_shm_pool, wl_buffer, shm_ptr);
+        let shm_buffer = ShmBuffer::from_parts(
+            PixelFormat::Argb8888,
+            Dimensions { width: 0, height: 0 },
+            wl_shm_pool.into(),
+            wl_buffer,
+            shm_ptr,
+        );
 
         drop(shm_buffer);
 

@@ -40,13 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Prepare buffer.
     let shm_handle = create_shm_handle(&mut registry_handle, &sync_handle).await?;
-    // Initial width and height arbitrary. Compositor sends preferred size in
-    // xdg_topelevel.configure event after first "draw".
+    // Initial width and height are arbitrary. Compositor sends preferred size
+    // in xdg_topelevel.configure event after first "draw".
     let dimensions = Dimensions { width: 128, height: 128 };
-    let buffer_a = shm_handle.create_shm_buffer(dimensions, PIXEL_FORMAT)?;
-    let buffer_b = shm_handle.create_shm_buffer(dimensions, PIXEL_FORMAT)?;
+    let buffer = shm_handle.create_shm_buffer(dimensions, PIXEL_FORMAT)?;
 
-    animate(toplevel, buffer_a, buffer_b).await
+    animate(toplevel, buffer).await
 }
 
 async fn create_shm_handle(
@@ -64,46 +63,42 @@ async fn create_shm_handle(
     Ok(shm_handle)
 }
 
-async fn animate(
-    mut surface: ToplevelHandle<Empty>,
-    mut front_buffer: ShmBuffer<Available>,
-    mut back_buffer: ShmBuffer<Available>,
-) -> Result<(), Box<dyn std::error::Error>> {
+async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Available>) -> Result<(), Box<dyn std::error::Error>> {
     let mut timestamp = 0;
-
-    fill(&mut front_buffer, timestamp_to_period(timestamp));
 
     loop {
         let callback_frame = surface.as_ref().callback_frame()?;
 
-        let Dimensions { width, height } = front_buffer.dimensions();
-        let pending_surface = surface.attach(Some(front_buffer))?;
+        fill(&mut buffer, timestamp_to_period(timestamp));
 
-        // FIXME: check if required on resize
+        let Dimensions { width, height } = buffer.dimensions();
+
+        let pending_surface = surface.attach(Some(buffer))?;
+
+        // FIXME: Check if required on resize.
+
         // Indicate that we want to overwrite everything.
         pending_surface.as_ref().damage_buffer(Rectangle { x: 0, y: 0, width, height })?;
 
         let (empty_surface, committed_buffer) = pending_surface.commit()?;
-
         surface = empty_surface;
-
-        // Prepare the next buffer whilst the current is being drawn.
-        if let Some(config) = surface.try_next_state().await? {
-            match config {
-                TopLevelState::ShouldClose => break,
-                TopLevelState::Configure { serial, change } => {
-                    // TODO: assert that next buffer is large enough
-                }
-            }
-        }
-
-        fill(&mut back_buffer, timestamp_to_period(timestamp));
-        front_buffer = back_buffer;
 
         // Expecting this to be about the roundtrip duration commit request + compositor memcopy +
         // release event. Local testing showed a value of about 1ms. Which is well below the limit
         // of ~16ms for 60 FPS.
-        back_buffer = committed_buffer.expect("Surface attached with null buffer.").release().await?;
+        buffer = committed_buffer.expect("Surface attached with null buffer.").release().await?;
+
+        if let Some(state_change) = surface.try_next_state().await? {
+            match state_change {
+                TopLevelState::ShouldClose => break,
+                TopLevelState::Configure { serial, change } => {
+                    if let Some(size_hint) = change.size_hint {
+                        buffer = buffer.resize(size_hint)?;
+                        surface.ack_configure(serial)?;
+                    }
+                }
+            }
+        }
 
         // Wait for when the callback suggests that we should commit a new frame.
         timestamp = callback_frame.await?;

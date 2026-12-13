@@ -1,13 +1,31 @@
-use std::{ffi::c_void, num::NonZeroUsize, os::fd::OwnedFd};
+use std::{ffi::c_void, num::NonZeroUsize, os::fd::OwnedFd, sync::Arc};
 
-use rustix::mm::{MapFlags, ProtFlags};
+use rustix::mm::{MapFlags, MremapFlags, ProtFlags};
 
 /// Shared memory mapped region to an in-memory file that has
 /// been sent to the server with `wl_shm::create_pool`.
 #[derive(Debug)]
 pub struct ShmRegion {
+    wide_ptr: ShmPointer,
+    // For resizing.
+    fd: Arc<OwnedFd>,
+}
+
+#[derive(Debug)]
+struct ShmPointer {
     ptr: *mut c_void,
     len: usize,
+}
+
+impl Drop for ShmPointer {
+    fn drop(&mut self) {
+        // SAFETY: `self.ptr` is aligned, exclusively owned, and has a page size of `self.len()`.
+        let munmap_result = unsafe { rustix::mm::munmap(self.ptr, self.len) };
+
+        if let Err(error_number) = munmap_result {
+            tracing::error!(kind = %error_number.kind(), "`rustix::mm::munmap returned an unhandled error.`")
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -21,7 +39,7 @@ pub enum CreateShmRegionError {
 }
 
 impl ShmRegion {
-    pub(crate) fn new(len: NonZeroUsize) -> Result<(Self, OwnedFd), CreateShmRegionError> {
+    pub(crate) fn new(len: NonZeroUsize) -> Result<Self, CreateShmRegionError> {
         // `mmap()` will fail if len is zero.
         let len = len.get();
 
@@ -58,23 +76,32 @@ impl ShmRegion {
             "`rustix::mm::mmap` returned nullptr even when the function succeeded."
         );
 
-        let this = Self { ptr, len };
+        let inner_ptr = ShmPointer { ptr, len };
 
-        return Ok((this, fd));
-
-        fn into_io_error(errno: rustix::io::Errno) -> std::io::Error {
-            std::io::Error::from_raw_os_error(errno.raw_os_error())
-        }
+        Ok(Self { wide_ptr: inner_ptr, fd: Arc::new(fd) })
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.wide_ptr.len
+    }
+
+    pub(crate) fn clone_fd(&self) -> Arc<OwnedFd> {
+        self.fd.clone()
+    }
+}
+
+/// # Safety
+///
+/// Caller must unsure that the server will not concurrently read or write from the memory
+/// region.
+impl ShmRegion {
     /// # Panics
     ///
     /// Panics if `src.len()` > `self.len()`.
     ///
     /// # Safety
     ///
-    /// Caller must unsure that the server will not concurrently read or write from the memory
-    /// region.
+    /// See safety section of implementation block.
     pub(crate) unsafe fn write(&mut self, src: &[u8]) {
         let src_ptr = src.as_ptr();
 
@@ -88,32 +115,49 @@ impl ShmRegion {
         //   - Contained within one continuous allocation.
         //   - `self.len() <= src.len()`
         //   - Caller ensures that the backing memory region is not being accessed concurrently.
-        unsafe { std::ptr::copy_nonoverlapping(src_ptr, self.ptr.cast(), src.len()) };
+        unsafe { std::ptr::copy_nonoverlapping(src_ptr, self.wide_ptr.ptr.cast(), src.len()) };
+    }
+
+    pub(crate) unsafe fn as_mut_slice(&mut self) -> &mut [u8] {
+        // SAFETY: Same variants as those held for `Self::write`.
+        unsafe { std::slice::from_raw_parts_mut(self.wide_ptr.ptr.cast(), self.wide_ptr.len) }
     }
 
     /// # Safety
     ///
-    /// Caller must unsure that the server will not concurrently read or write from the memory
-    /// region.
-    pub(crate) unsafe fn as_mut_slice(&mut self) -> &mut [u8] {
-        // SAFETY: Same variants as those held for `Self::write`.
-        unsafe { std::slice::from_raw_parts_mut(self.ptr.cast(), self.len) }
-    }
+    /// See safety section of implementation block.
+    pub(super) unsafe fn resize(&mut self, new_len: NonZeroUsize) -> std::io::Result<()> {
+        // `mmap()` will fail if new_len is zero, and this allows
+        // the API to be consistent with `Self::new`.
+        let new_len = new_len.get();
 
-    pub(crate) fn len(&self) -> usize {
-        self.len
+        // "This [wl_shm_pool::resize] request only changes the amount of
+        // bytes that are mmapped by the server and does not touch the file
+        // corresponding to the file descriptor passed at creation time. It is
+        // the client's responsibility to ensure that the file is at least as
+        // big as the new pool size."
+        if new_len > self.wide_ptr.len {
+            rustix::fs::ftruncate(self.fd.as_ref(), new_len as u64).map_err(into_io_error)?;
+        }
+
+        // SAFETY: Self taken by exclusive access. Internal pointer may be moved.
+        let new_ptr = unsafe { rustix::mm::mremap(self.wide_ptr.ptr, self.wide_ptr.len, new_len, MremapFlags::MAYMOVE) }?;
+
+        // Needed for future safety assumptions.
+        assert!(
+            !new_ptr.is_null(),
+            "`rustix::mm::mremap` returned nullptr even when the function succeeded."
+        );
+
+        self.wide_ptr.ptr = new_ptr;
+        self.wide_ptr.len = new_len;
+
+        Ok(())
     }
 }
 
-impl Drop for ShmRegion {
-    fn drop(&mut self) {
-        // SAFETY: `self.ptr` is aligned, exclusively owned, and has a page size of `self.len()`.
-        let munmap_result = unsafe { rustix::mm::munmap(self.ptr, self.len) };
-
-        if let Err(error_number) = munmap_result {
-            tracing::error!(kind = %error_number.kind(), "`rustix::mm::munmap returned an unhandled error.`")
-        }
-    }
+fn into_io_error(errno: rustix::io::Errno) -> std::io::Error {
+    std::io::Error::from_raw_os_error(errno.raw_os_error())
 }
 
 #[cfg(test)]
@@ -128,11 +172,9 @@ mod tests {
     fn create_sets_size() {
         let len = NonZeroUsize::new(1234).unwrap();
 
-        let (_region, fd) = ShmRegion::new(len).unwrap();
+        let region = ShmRegion::new(len).unwrap();
 
-        let file_size = std::fs::File::from(fd).metadata().unwrap().len();
-
-        assert_eq!(len.get() as u64, file_size);
+        assert_size(region.fd, len.get());
     }
 
     #[test]
@@ -150,11 +192,14 @@ mod tests {
 
         let len = NonZeroUsize::new(msg.len()).unwrap();
 
-        let (mut region, fd) = ShmRegion::new(len).unwrap();
+        let mut region = ShmRegion::new(len).unwrap();
 
         unsafe { region.write(msg) }
 
         let mut recv_buffer = Vec::with_capacity(msg.len());
+
+        let fd = Arc::into_inner(region.fd).expect("fd was cloned.");
+
         std::fs::File::from(fd).read_to_end(&mut recv_buffer).unwrap();
 
         assert_eq!(msg, recv_buffer.as_slice());
@@ -165,7 +210,7 @@ mod tests {
     fn write_overflow() {
         let len = NonZeroUsize::new(1).unwrap();
 
-        let (mut region, _fd) = ShmRegion::new(len).unwrap();
+        let mut region = ShmRegion::new(len).unwrap();
 
         unsafe { region.write(&[0, 0]) }
     }
@@ -174,10 +219,10 @@ mod tests {
     fn unmap_on_drop() {
         let len = NonZeroUsize::new(1).unwrap();
 
-        let (region, _fd) = ShmRegion::new(len).unwrap();
+        let region = ShmRegion::new(len).unwrap();
 
-        let ptr = region.ptr;
-        let len = region.len;
+        let ptr = region.wide_ptr.ptr;
+        let len = region.wide_ptr.len;
 
         // SAFETY: ptr and length are valid.
         let msync = || unsafe { rustix::mm::msync(ptr, len, MsyncFlags::empty()) };
@@ -190,5 +235,35 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(50));
 
         assert!(msync().is_err());
+    }
+
+    #[test]
+    fn resize() {
+        let old_len = NonZeroUsize::new(1234).unwrap();
+        let new_len = NonZeroUsize::new(4567).unwrap();
+
+        let mut region = ShmRegion::new(old_len).unwrap();
+
+        assert_eq!(region.wide_ptr.len, old_len.get());
+
+        unsafe { region.resize(new_len) }.unwrap();
+
+        // File size has changed
+        assert_size(region.fd, new_len.get());
+
+        // Pointer size has changed
+        // IMPROVEMENT: How to test that memmap is invoced?
+        assert_eq!(region.wide_ptr.len, new_len.get());
+    }
+
+    fn assert_size(fd: Arc<OwnedFd>, expected: usize) -> OwnedFd {
+        let fd = Arc::into_inner(fd).expect("Shared fd was cloned.");
+
+        let file = std::fs::File::from(fd);
+        let file_size = file.metadata().unwrap().len();
+
+        assert_eq!(expected, file_size as usize);
+
+        file.into()
     }
 }

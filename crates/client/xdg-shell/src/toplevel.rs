@@ -3,11 +3,7 @@ use std::{collections::HashSet, hash::Hash};
 use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::Enumeration;
 use cosplay_core_client::{ObjectEventsError, RequestError, ScopedObjectHandle};
-use cosplay_protocols_xdg_shell::{
-    xdg_surface::{self, AckConfigure, Configure, GetToplevel, XdgSurface, XdgSurfaceEvent},
-    xdg_toplevel::{self, ConfigureBounds, State, WmCapabilities, WmCapability, XdgToplevel, XdgToplevelEvent},
-    xdg_wm_base::GetXdgSurface,
-};
+use cosplay_protocols_xdg_shell::{xdg_surface::*, xdg_toplevel::*, xdg_wm_base::GetXdgSurface};
 use cosplay_wayland_client::{
     compositor::{CompositorHandle, Empty, Pending, SurfaceHandle},
     shared_memory::{Available, Committed, ShmBuffer},
@@ -48,8 +44,8 @@ impl ToplevelHandle<Empty> {
         // a surface that has a a role or a buffer already attached.
         //
         // - "A role must be assigned before any other requests are made to the xdg_surface object."
-        // - "Creating an xdg_surface from a wl_surface which has a buffer attached or committed is a client
-        //   error."
+        // - "Creating an xdg_surface from a wl_surface which has a buffer attached or committed is
+        //   a client error."
         let wayland_surface = compositor_handle.create_surface()?;
 
         let xdg_surface = base_handle
@@ -58,9 +54,9 @@ impl ToplevelHandle<Empty> {
 
         let toplevel = xdg_surface.request().init_subobject(|id| GetToplevel { id })?;
 
-        // "After creating a role-specific object and setting it up (e.g. by sending the title, app ID, size
-        // constraints, parent, etc), the client must perform an initial commit without any buffer
-        // attached."
+        // "After creating a role-specific object and setting it up (e.g. by sending the title, app
+        // ID, size constraints, parent, etc), the client must perform an initial commit without any
+        // buffer attached."
         wayland_surface.commit()?;
 
         let mut this = Self {
@@ -152,15 +148,15 @@ pub enum ToplevelStateError {
 
 impl<S> ToplevelHandle<S> {
     pub fn set_title(&self, title: impl Into<String>) -> Result<(), RequestError> {
-        self.toplevel.request().enqueue(xdg_toplevel::SetTitle { title: title.into() })
+        self.toplevel.request().enqueue(SetTitle { title: title.into() })
     }
 
     pub fn set_app_id(&self, app_id: impl Into<String>) -> Result<(), RequestError> {
-        self.toplevel.request().enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
+        self.toplevel.request().enqueue(SetAppId { app_id: app_id.into() })
     }
 
     pub fn ack_configure(&self, serial: ToplevelConfigSerial) -> Result<(), RequestError> {
-        self.xdg_surface.request().enqueue(xdg_surface::AckConfigure { serial: serial.0 })
+        self.xdg_surface.request().enqueue(AckConfigure { serial: serial.0 })
     }
 
     /// Will only wait if config context events have been received, but not the final
@@ -233,7 +229,7 @@ impl<S> ToplevelHandle<S> {
         fn process_inbound(event: XdgToplevelEvent, config_change: &mut ToplevelConfigChange) -> Result<bool, ToplevelStateError> {
             match event {
                 XdgToplevelEvent::Close(_) => return Ok(true),
-                XdgToplevelEvent::Configure(xdg_toplevel::Configure { width, height, states }) => {
+                XdgToplevelEvent::Configure(cosplay_protocols_xdg_shell::xdg_toplevel::Configure { width, height, states }) => {
                     config_change.size_hint = new_dimensions(width, height)?;
 
                     // Assuming it's the same as how capabilities should be parsed.
@@ -270,7 +266,7 @@ impl<S> ToplevelHandle<S> {
 
         fn extract_serial(event: XdgSurfaceEvent) -> ToplevelConfigSerial {
             match event {
-                XdgSurfaceEvent::Configure(Configure { serial }) => ToplevelConfigSerial(serial),
+                XdgSurfaceEvent::Configure(cosplay_protocols_xdg_shell::xdg_surface::Configure { serial }) => ToplevelConfigSerial(serial),
             }
         }
     }
