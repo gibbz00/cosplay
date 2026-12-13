@@ -172,6 +172,14 @@ impl<S> ToplevelHandle<S> {
             .map(|sync| sync.expect("Impl did not wait for xdg_surface.configure."))
     }
 
+    // FIXME: This function missing some proper unit testing in regards to:
+    // - Respective fields are populated into TopLevelState.
+    // - None if no serial is returned without any context.
+    // - Blocks if context events are sent, but no xdg_configure (waits for surface.configure sync
+    //   call raced with events).
+    // - Makes sure that new context can still be received whilst waiting for the final xdg_surface
+    //   configure.
+    // - Returns only the newest state (overwrites old events, including serial).
     async fn next_state_impl(&mut self, force_sync: bool) -> Result<Option<TopLevelState>, ToplevelStateError> {
         let mut config_serial = None;
         let mut config_change = ToplevelConfigChange::default();
