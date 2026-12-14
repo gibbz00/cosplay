@@ -1,3 +1,5 @@
+//! Items used for denoting agent types.
+
 /// Marker trait for protocol agents.
 ///
 /// Sealed trait exclusively implemented by the [`Client`] and [`Server`] markers.

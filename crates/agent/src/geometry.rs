@@ -10,6 +10,7 @@ pub struct Rectangle {
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(missing_docs)]
 pub struct Dimensions {
     pub width: u16,
     pub height: u16,
