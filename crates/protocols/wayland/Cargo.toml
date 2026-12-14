@@ -6,6 +6,3 @@ version.workspace = true
 
 [dependencies]
 cosplay-codec.workspace = true
-
-[build-dependencies]
-cosplay-scanner.workspace = true

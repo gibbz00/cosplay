@@ -212,7 +212,6 @@ name = "cosplay-protocols-wayland"
 version = "0.1.0"
 dependencies = [
  "cosplay-codec",
- "cosplay-scanner",
 ]
 
 [[package]]
@@ -221,7 +220,6 @@ version = "0.1.0"
 dependencies = [
  "cosplay-codec",
  "cosplay-protocols-wayland",
- "cosplay-scanner",
 ]
 
 [[package]]

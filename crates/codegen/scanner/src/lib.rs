@@ -5,10 +5,12 @@
 //! deserializer (i.e. `toml`), `cosplay-xml`, and finally `cosplay-generator`. `cosplay-scanner`
 //! wraps all of this in [`run()`].
 //!
-//! Note that some may alternatively prefer to use the pre-compiled cosplay-scanner-bin CLI. This
-//! avoid the need to pull in this library's entire the dependency tree.
+//! Note that some may alternatively prefer to manually invoke the pre-compiled cosplay-scanner-bin
+//! CLI. This avoid the need to pull in this library's entire the dependency tree.
 //!
-//! # Example `build.rs`
+//! ## Example
+//!
+//! ### `build.rs`
 //!
 //! ```rust,no_run
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -26,6 +28,13 @@
 //!
 //!     Ok(())
 //! }
+//! ```
+//!
+//! ### `lib.rs`
+//!
+//! ```rust,compile_fail
+//! #![allow(missing_docs)]
+//! include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 //! ```
 
 use std::path::Path;
