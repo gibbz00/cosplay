@@ -1,3 +1,6 @@
+// IMPROVEMENT: split out from codec crate? Adds a decent portion of
+// dependencies not needed for generators and the like.
+
 use std::sync::Arc;
 
 use cosplay_ancillary::{AncillaryReadBuffer, AncillaryWriteBuffer};
@@ -7,7 +10,7 @@ use tokio_util::codec::{FramedRead, FramedWrite};
 
 use crate::*;
 
-/// Stream for receiving serializing, encoding and sending wayland messages.
+/// Sans-IO ish stream for serializing, encoding and sending wayland messages.
 pub struct WaylandMessageSink<W> {
     frame_writer: FramedWrite<W, OpaqueFrameEncoder>,
 }
