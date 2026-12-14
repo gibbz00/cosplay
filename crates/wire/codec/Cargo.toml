@@ -9,7 +9,6 @@ cosplay-ancillary.workspace = true
 
 bytes.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
-i24.workspace = true
 impl-tools.workspace = true
 sealed.workspace = true
 thiserror.workspace = true

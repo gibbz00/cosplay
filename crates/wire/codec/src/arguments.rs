@@ -86,10 +86,7 @@ impl ParseArgument for i32 {
 impl MarshalArgument for Fixed {
     fn marshal(self, bag: &mut ArgumentBag) {
         let Fixed { integer, decimal } = self;
-
-        let integer_bytes = integer.to_be_bytes();
-
-        u32::from_be_bytes([integer_bytes[0], integer_bytes[1], integer_bytes[2], decimal]).marshal(bag);
+        u32::from_be_bytes([integer[0], integer[1], integer[2], decimal]).marshal(bag);
     }
 }
 
@@ -98,10 +95,7 @@ impl ParseArgument for Fixed {
     fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
         let inner = u32::parse(bag)?.to_be_bytes();
 
-        let fixed = Fixed {
-            integer: i24::I24::from_be_bytes([inner[0], inner[1], inner[2]]),
-            decimal: inner[3],
-        };
+        let fixed = Fixed { integer: [inner[0], inner[1], inner[2]], decimal: inner[3] };
 
         Ok(fixed)
     }
@@ -355,7 +349,7 @@ mod tests {
 
     #[test]
     fn fixed_encoding() {
-        let fixed = Fixed { integer: i24::i24!(123), decimal: 4 };
+        let fixed = Fixed { integer: [0, 0, 123], decimal: 4 };
         assert_bijective_encoding(fixed);
     }
 
