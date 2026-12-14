@@ -162,20 +162,6 @@ impl<I> ParseArgument for Option<ObjectId<I>> {
 }
 
 #[sealed::sealed]
-impl<I> MarshalArgument for NewObjectId<I> {
-    fn marshal(self, bag: &mut ArgumentBag) {
-        self.0.marshal(bag);
-    }
-}
-
-#[sealed::sealed]
-impl<I> ParseArgument for NewObjectId<I> {
-    fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError> {
-        ObjectId::parse(bag).map(Self)
-    }
-}
-
-#[sealed::sealed]
 impl MarshalArgument for OpaqueNewObjectId {
     fn marshal(self, bag: &mut ArgumentBag) {
         let OpaqueNewObjectId { interface_name, interface_version, object_id } = self;
@@ -384,12 +370,6 @@ mod tests {
     fn optional_object_id_encoding() {
         assert_bijective_encoding(Some(mock_id()));
         assert_bijective_encoding(Option::<String>::None);
-    }
-
-    #[test]
-    fn new_object_id_encoding() {
-        let new_id = NewObjectId::<()>(mock_id());
-        assert_bijective_encoding(new_id);
     }
 
     #[test]

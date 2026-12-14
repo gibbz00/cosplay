@@ -1,7 +1,7 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use cosplay_agent::object_id_pool::ObjectIdRetriever;
-use cosplay_codec::{EncodeMessage, Interface, Message, NewObjectId, ObjectId, OpaqueMessage};
+use cosplay_codec::{EncodeMessage, Interface, Message, ObjectId, OpaqueMessage};
 use cosplay_protocols_wayland::wl_callback::WlCallback;
 
 use crate::*;
@@ -48,14 +48,14 @@ impl<I> RequestHandle<I> {
 
     pub fn init_callback<M: Message<Interface = I> + EncodeMessage>(
         &self,
-        create_request: impl FnOnce(NewObjectId<WlCallback>) -> M,
+        create_request: impl FnOnce(ObjectId<WlCallback>) -> M,
     ) -> Result<CallbackHandle, RequestError> {
         self.init_subobject(create_request).map(CallbackHandle::new)
     }
 
     pub fn init_subobject<M: Message<Interface = I> + EncodeMessage, J: Interface>(
         &self,
-        create_request: impl FnOnce(NewObjectId<J>) -> M,
+        create_request: impl FnOnce(ObjectId<J>) -> M,
     ) -> Result<ObjectHandle<J>, RequestError> {
         let subobject_version = match J::FROZEN {
             true => J::VERSION,
@@ -68,7 +68,7 @@ impl<I> RequestHandle<I> {
     pub(crate) fn init_subobject_with_version<M: Message<Interface = I> + EncodeMessage, J>(
         &self,
         resolved_version: u32,
-        create_request: impl FnOnce(NewObjectId<J>) -> M,
+        create_request: impl FnOnce(ObjectId<J>) -> M,
     ) -> Result<ObjectHandle<J>, RequestError> {
         let new_id = self.id_retriever.try_next().ok_or(RequestError::NoIdAvailable)?;
 
@@ -87,7 +87,7 @@ impl<I> RequestHandle<I> {
             .send(MediatorMessage::Register(new_id, tx))
             .map_err(|_| RequestError::MediatorDown)?;
 
-        self.enqueue(create_request(NewObjectId::new(new_id)))?;
+        self.enqueue(create_request(ObjectId::new(new_id)))?;
 
         let request_handle = RequestHandle {
             id: ObjectId::new(new_id),

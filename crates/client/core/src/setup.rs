@@ -1,7 +1,7 @@
 use std::{marker::PhantomData, path::Path, sync::Arc};
 
 use cosplay_agent::misc::WL_DISPLAY_ID;
-use cosplay_codec::{NewObjectId, ObjectId, WaylandMessageSink, WaylandMessageStream};
+use cosplay_codec::{ObjectId, WaylandMessageSink, WaylandMessageStream};
 use cosplay_net::{WaylandUnixStreamReadHalf, WaylandUnixStreamWriteHalf};
 use cosplay_protocols_wayland::wl_display::GetRegistry;
 
@@ -47,7 +47,7 @@ impl ClientSetup {
 
         // IMPROVEMENT: check for errors from server before passing the control over to the actors?
         writer
-            .send_concrete(WL_DISPLAY_ID, GetRegistry { registry: NewObjectId::new(registry_id) })
+            .send_concrete(WL_DISPLAY_ID, GetRegistry { registry: ObjectId::new(registry_id) })
             .await
             .map_err(ClientSetupError::SendFirst)?;
 

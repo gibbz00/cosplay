@@ -1,4 +1,4 @@
-use cosplay_codec::{EncodeMessage, Message, NewObjectId};
+use cosplay_codec::{EncodeMessage, Message, ObjectId};
 use cosplay_core_client::*;
 use cosplay_protocols_wayland::{
     wl_pointer::{WlPointer, WlPointerEvent},
@@ -21,7 +21,7 @@ impl DeviceHandle for PointerHandle {
         Self { inner: handle.into(), capability: capability_removed_rx }
     }
 
-    fn request(new_id: NewObjectId<Self::Inner>) -> impl Message<Interface = WlSeat> + EncodeMessage {
+    fn request(new_id: ObjectId<Self::Inner>) -> impl Message<Interface = WlSeat> + EncodeMessage {
         wl_seat::GetPointer { id: new_id }
     }
 }

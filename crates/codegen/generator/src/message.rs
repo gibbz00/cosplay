@@ -211,7 +211,7 @@ impl ArgumentItem {
                 None => quote! { ::cosplay_codec::OpaqueNewObjectId },
                 Some(interface_name) => {
                     let path = IdentifierItem::qualified_interface(ctx.external_interfaces, &interface_name);
-                    quote! { ::cosplay_codec::NewObjectId<#path> }
+                    quote! { ::cosplay_codec::ObjectId<#path> }
                 }
             },
         };

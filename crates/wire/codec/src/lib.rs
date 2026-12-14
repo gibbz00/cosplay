@@ -12,7 +12,7 @@ mod arguments;
 pub use arguments::{ArgumentBag, ArgumentDecodeError, MarshalArgument, ParseArgument};
 
 mod object_id;
-pub use object_id::{NewObjectId, ObjectId, OpaqueNewObjectId, OpaqueObjectId};
+pub use object_id::{ObjectId, OpaqueNewObjectId, OpaqueObjectId};
 
 mod fixed;
 pub use fixed::Fixed;

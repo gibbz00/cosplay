@@ -1,4 +1,4 @@
-use cosplay_codec::{EncodeMessage, Message, NewObjectId};
+use cosplay_codec::{EncodeMessage, Message, ObjectId};
 use cosplay_core_client::ObjectHandle;
 use cosplay_protocols_wayland::wl_seat::WlSeat;
 
@@ -14,7 +14,7 @@ pub(crate) trait DeviceHandle {
     type Inner;
     type Device;
 
-    fn request(new_id: NewObjectId<Self::Inner>) -> impl Message<Interface = WlSeat> + EncodeMessage;
+    fn request(new_id: ObjectId<Self::Inner>) -> impl Message<Interface = WlSeat> + EncodeMessage;
 
     fn new(object_handle: ObjectHandle<Self::Inner>, capability_removed_rx: CapabilityRemovedRx<Self::Device>) -> Self;
 }
