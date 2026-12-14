@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use cosplay_agent::{misc::WL_DISPLAY_ID, object_id_pool::ObjectIdReturner};
+use cosplay_agent::object_id_pool::ObjectIdReturner;
 use cosplay_codec::{DecodeMessage, Interface, Message, OpaqueMessage, OpaqueObjectId, WaylandMessageStream};
 use cosplay_net::WaylandUnixStreamReadHalf;
-use cosplay_protocols_wayland::wl_display;
+use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display};
 
 use crate::*;
 

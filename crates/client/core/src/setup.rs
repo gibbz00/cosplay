@@ -1,9 +1,8 @@
 use std::{marker::PhantomData, path::Path, sync::Arc};
 
-use cosplay_agent::misc::WL_DISPLAY_ID;
 use cosplay_codec::{ObjectId, WaylandMessageSink, WaylandMessageStream};
 use cosplay_net::{WaylandUnixStreamReadHalf, WaylandUnixStreamWriteHalf};
-use cosplay_protocols_wayland::wl_display::GetRegistry;
+use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display::GetRegistry};
 
 use crate::*;
 

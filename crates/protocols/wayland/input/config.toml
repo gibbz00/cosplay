@@ -5,6 +5,8 @@ prelude = """
 
 #![allow(missing_docs)]
 #![allow(clippy::doc_lazy_continuation)]
+
+pub const WL_DISPLAY_ID: ::cosplay_codec::ObjectId<crate::wl_display::WlDisplay> = ::cosplay_codec::ObjectId::new(::cosplay_codec::OpaqueObjectId::new(1));
 """
 
 [name_mappings.wl_display.enums]

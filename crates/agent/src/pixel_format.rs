@@ -1,5 +1,10 @@
+//! Utilities for dealing with pixel formats.
+
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 
+/// Used for calculating appropriate buffer sizes.
+///
+/// Returns `None` if the pixel density could not be determined.
 pub const fn bytes_per_pixel(format: PixelFormat) -> Option<u8> {
     let n = match format {
         // 8
