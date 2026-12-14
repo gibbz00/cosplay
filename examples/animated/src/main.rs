@@ -6,7 +6,7 @@ use cosplay_wayland_client::{
     compositor::{CompositorHandle, Empty},
     shared_memory::{Available, ShmBuffer, ShmHandle},
 };
-use cosplay_xdg_shell_client::{TopLevelState, ToplevelHandle, XdgWmBaseGlobal};
+use cosplay_xdg_shell_client::{ToplevelHandle, ToplevelState, XdgWmBaseGlobal};
 
 const PIXEL_FORMAT: PixelFormat = PixelFormat::Argb8888;
 const PIXEL_DENSITY: usize = const {
@@ -77,8 +77,8 @@ async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Avail
 
         if let Some(state_change) = surface.try_next_state().await? {
             match state_change {
-                TopLevelState::ShouldClose => break,
-                TopLevelState::Configure { serial, change } => {
+                ToplevelState::ShouldClose => break,
+                ToplevelState::Configure { serial, change } => {
                     if let Some(size_hint) = change.size_hint {
                         buffer = buffer.resize(size_hint)?;
                         surface.ack_configure(serial)?;

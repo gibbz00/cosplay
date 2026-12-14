@@ -14,7 +14,7 @@ impl RegionHandle {
         Self { inner: handle.into() }
     }
 
-    // Wrapper for sending [`wl_region::Add`].
+    /// Send a [`wl_region::Add`].
     pub fn add(&self, rectangle: &Rectangle) -> Result<(), RequestError> {
         let Rectangle { x, y, width, height } = rectangle.clone();
 
@@ -23,7 +23,7 @@ impl RegionHandle {
             .enqueue(wl_region::Add { x, y, width: width as i32, height: height as i32 })
     }
 
-    // Wrapper for sending [`wl_region::Subtract`].
+    /// Send a [`wl_region::Subtract`].
     pub fn subtract(&self, rectangle: &Rectangle) -> Result<(), RequestError> {
         let Rectangle { x, y, width, height } = rectangle.clone();
 

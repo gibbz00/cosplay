@@ -1,3 +1,5 @@
+//! Items for managing user input related objects.
+
 mod device_type;
 pub(crate) use device_type::{DeviceHandle, Keyboard, Pointer, Touch};
 
@@ -8,10 +10,10 @@ mod handle;
 pub use handle::{SeatGetInputError, SeatHandle};
 
 mod pointer;
-pub use pointer::PointerHandle;
+pub use pointer::{PointerEventError, PointerHandle};
 
 mod keyboard;
-pub use keyboard::KeyboardHandle;
+pub use keyboard::{KeyboardEventError, KeyboardHandle};
 
 mod touch;
-pub use touch::TouchHandle;
+pub use touch::{TouchEventError, TouchHandle};

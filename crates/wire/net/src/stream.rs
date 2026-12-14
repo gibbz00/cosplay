@@ -34,6 +34,7 @@ pub struct UnixStream<const S: usize> {
 }
 
 impl<const S: usize> UnixStream<S> {
+    /// Connect to a unix domain socket.
     // FIXME: document: panic if called outside the tokio runtime
     pub fn connect(path: &Path) -> std::io::Result<Self> {
         let addr = rustix::net::SocketAddrUnix::new(path)?;
@@ -50,6 +51,7 @@ impl<const S: usize> UnixStream<S> {
         Self::new_impl(fd)
     }
 
+    /// Split self into read and write halves.
     pub fn into_split(self) -> (UnixStreamReadHalf<S>, UnixStreamWriteHalf<S>) {
         let Self { socket, inbound_fds, outbound_fds } = self;
 

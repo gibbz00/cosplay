@@ -16,6 +16,9 @@ use cosplay_wayland_client::{
 
 use crate::*;
 
+/// Handle to both a `xdg-shell::top_level` and a `xdg_surface`.
+///
+/// Created from [`WmBaseHandle::create_toplevel`].
 pub struct ToplevelHandle<S> {
     wayland_surface: SurfaceHandle<S>,
     // NB: Field order matters! xdg_toplevel needs to be dropped before xdg_surface.
@@ -29,7 +32,9 @@ impl<S> AsRef<SurfaceHandle<S>> for ToplevelHandle<S> {
     }
 }
 
+/// Returned from [`WmBaseHandle::create_toplevel`]
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum ToplevelCreateError {
     #[error("Failed to synchronize toplevel surface configuration: {0}")]
     Sync(#[from] ToplevelStateError),
@@ -42,6 +47,7 @@ pub enum ToplevelCreateError {
 }
 
 impl<S> ToplevelHandle<S> {
+    /// Initiate an interactive [`xdg_toplevel::Move`].
     // TODO: Can it be assumed that moves are allowed regardless of surface state?
     pub fn interactive_move(
         &self,
@@ -85,8 +91,8 @@ impl ToplevelHandle<Empty> {
         // "The client must acknowledge it [xdg_surface.configure] and is then
         // allowed to attach a buffer to map the surface."
         match this.next_state().await? {
-            TopLevelState::ShouldClose => Err(ToplevelCreateError::Close),
-            TopLevelState::Configure { serial, .. } => {
+            ToplevelState::ShouldClose => Err(ToplevelCreateError::Close),
+            ToplevelState::Configure { serial, .. } => {
                 // IMPROVEMENT: Include received configure state in return?
                 // Currently dismissed since some servers, i.e. Sway only seems
                 // to send any meaningful changes until after the first buffer
@@ -99,6 +105,8 @@ impl ToplevelHandle<Empty> {
         }
     }
 
+    /// Attach a buffer to the internally held wl_surface using
+    /// [`cosplay_protocols_wayland::wl_surface::Attach`].
     pub fn attach(self, buffer: Option<ShmBuffer<Available>>) -> Result<ToplevelHandle<Pending>, RequestError> {
         let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
@@ -109,6 +117,8 @@ impl ToplevelHandle<Empty> {
 }
 
 impl ToplevelHandle<Pending> {
+    /// Commit the attached buffer to the internally held wl_surface using
+    /// [`cosplay_protocols_wayland::wl_surface::Commit`].
     pub fn commit(self) -> Result<(ToplevelHandle<Empty>, Option<ShmBuffer<Committed>>), RequestError> {
         let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
@@ -120,8 +130,10 @@ impl ToplevelHandle<Pending> {
     }
 }
 
+/// Returned from [`ToplevelHandle::try_next_state`] and [``ToplevelHandle::next_state``]
 #[derive(Debug)]
-pub enum TopLevelState {
+#[allow(missing_docs)]
+pub enum ToplevelState {
     ShouldClose,
     Configure {
         serial: ToplevelConfigSerial,
@@ -139,6 +151,7 @@ pub enum TopLevelState {
 #[derive(Debug)]
 pub struct ToplevelConfigSerial(u32);
 
+/// Part of [`ToplevelState`] changes.
 #[derive(Debug, Default, PartialEq)]
 pub struct ToplevelConfigChange {
     /// From `xdg_toplevel::configure_bounds`
@@ -155,7 +168,9 @@ pub struct ToplevelConfigChange {
     pub capabilities: HashSet<xdg_toplevel::WmCapability>,
 }
 
+/// Error returned from [`ToplevelHandle::try_next_state`] and [``ToplevelHandle::next_state``].
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum ToplevelStateError {
     #[error("Failed to convert the provided width {0} or height {1} into an u16.")]
     IntegerOverflow(i32, i32),
@@ -164,40 +179,45 @@ pub enum ToplevelStateError {
 }
 
 impl<S> ToplevelHandle<S> {
+    /// Set the title for this top level window. Forwards [`xdg_toplevel::SetTitle`].
     pub fn set_title(&self, title: impl Into<String>) -> Result<(), RequestError> {
         self.toplevel.request().enqueue(xdg_toplevel::SetTitle { title: title.into() })
     }
 
+    /// Set the application id for this top level window. Forwards [`xdg_toplevel::AppId`].
     pub fn set_app_id(&self, app_id: impl Into<String>) -> Result<(), RequestError> {
         self.toplevel.request().enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
     }
 
+    /// Acknowledge a [`ToplevelState::Configure`] event.
+    ///
+    /// See [`xdg_surface::AckConfigure`] for more.
     pub fn ack_configure(&self, serial: ToplevelConfigSerial) -> Result<(), RequestError> {
         self.xdg_surface.request().enqueue(xdg_surface::AckConfigure { serial: serial.0 })
     }
 
     /// Will only wait if config context events have been received, but not the final
     /// `xdg_surface::configure`.
-    pub async fn try_next_state(&mut self) -> Result<Option<TopLevelState>, ToplevelStateError> {
+    pub async fn try_next_state(&mut self) -> Result<Option<ToplevelState>, ToplevelStateError> {
         self.next_state_impl(false).await
     }
 
     /// Wait until the next `xdg_toplevel::close` or `xdg_surface::configure` is received.
-    pub async fn next_state(&mut self) -> Result<TopLevelState, ToplevelStateError> {
+    pub async fn next_state(&mut self) -> Result<ToplevelState, ToplevelStateError> {
         self.next_state_impl(true)
             .await
             .map(|sync| sync.expect("Impl did not wait for xdg_surface.configure."))
     }
 
     // FIXME: This function missing some proper unit testing in regards to:
-    // - Respective fields are populated into TopLevelState.
+    // - Respective fields are populated into ToplevelState.
     // - None if no serial is returned without any context.
     // - Blocks if context events are sent, but no xdg_configure (waits for surface.configure sync
     //   call raced with events).
     // - Makes sure that new context can still be received whilst waiting for the final xdg_surface
     //   configure.
     // - Returns only the newest state (overwrites old events, including serial).
-    async fn next_state_impl(&mut self, force_sync: bool) -> Result<Option<TopLevelState>, ToplevelStateError> {
+    async fn next_state_impl(&mut self, force_sync: bool) -> Result<Option<ToplevelState>, ToplevelStateError> {
         let mut config_serial = None;
         let mut config_change = ToplevelConfigChange::default();
         let mut received_config_change = false;
@@ -208,7 +228,7 @@ impl<S> ToplevelHandle<S> {
 
         for inbound_result in self.toplevel.event().iter() {
             if process_inbound(inbound_result?, &mut config_change)? {
-                return Ok(Some(TopLevelState::ShouldClose));
+                return Ok(Some(ToplevelState::ShouldClose));
             }
 
             received_config_change = true;
@@ -219,7 +239,7 @@ impl<S> ToplevelHandle<S> {
         }
 
         let sync = match config_serial {
-            Some(serial) => Some(TopLevelState::Configure { serial, change: config_change }),
+            Some(serial) => Some(ToplevelState::Configure { serial, change: config_change }),
             // Check also that config changes were received but no xdg_surface.configure.
             // Can happen if `sync_config()` raced with event forward from server. Wait
             // therefore for it to arrive.
@@ -235,13 +255,13 @@ impl<S> ToplevelHandle<S> {
 
                         xdg_toplevel_event = self.toplevel.event().recv() => {
                             if process_inbound(xdg_toplevel_event?, &mut config_change)? {
-                                return Ok(Some(TopLevelState::ShouldClose));
+                                return Ok(Some(ToplevelState::ShouldClose));
                             }
                         }
 
                         xdg_surface_event = self.xdg_surface.event().recv() => {
                             let serial = xdg_surface_event.map(extract_serial)?;
-                            break Some(TopLevelState::Configure { serial, change: config_change });
+                            break Some(ToplevelState::Configure { serial, change: config_change });
                         }
                     }
                 }

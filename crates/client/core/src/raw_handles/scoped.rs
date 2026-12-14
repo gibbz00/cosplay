@@ -4,6 +4,10 @@ use cosplay_codec::{EncodeMessage, Message, ReleaseRequest};
 
 use crate::*;
 
+/// Wraps a [`ObjectHandle`] with a drop implementation that sends the object's
+/// destructor request on drop.
+///
+/// The [`ReleaseRequest`] trait implementation is automatically provided by `cosplay_generator`.
 pub struct ScopedObjectHandle<I: ReleaseRequest>(Option<ObjectHandle<I>>)
 where
     I::Message: Message<Interface = I> + EncodeMessage;
@@ -12,6 +16,8 @@ impl<I: ReleaseRequest> ScopedObjectHandle<I>
 where
     I::Message: Message<Interface = I> + EncodeMessage,
 {
+    /// Take out the object handle from the scope wrapper, say to avoid calling the
+    /// destructor request on drop.
     pub fn unscope(mut self) -> ObjectHandle<I> {
         std::mem::take(&mut self.0).expect("Handle was taken more than once.")
     }

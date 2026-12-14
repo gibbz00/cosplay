@@ -4,6 +4,10 @@ use cosplay_net::WaylandUnixStreamWriteHalf;
 pub type RequestQueueTx = tokio::sync::mpsc::UnboundedSender<OpaqueMessage>;
 pub(crate) type RequestQueueRx = tokio::sync::mpsc::UnboundedReceiver<OpaqueMessage>;
 
+/// Actor responsible for forwarding outbound requests.
+///
+/// The queue is set up by calling [`ClientSetup::setup`], but won't process
+/// anything until [`RequestQueue::run`] is called.
 pub struct RequestQueue {
     writer: WaylandMessageSink<WaylandUnixStreamWriteHalf>,
     rx: RequestQueueRx,
@@ -18,6 +22,7 @@ impl RequestQueue {
         (tx, this)
     }
 
+    /// Begin forwarding outbound events.
     pub async fn run(mut self) {
         loop {
             match self.rx.recv().await {

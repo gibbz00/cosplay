@@ -1,14 +1,17 @@
-use cosplay_codec::{ObjectId, OpaqueMessage};
+use cosplay_codec::ObjectId;
 
 use crate::*;
 
-// # Lifecycle management
-//
-// ## Removal
-//
-// Most objects should have a drop implementation which sends the object's destructor request. This
-// ensures that the server sends a `wl_display::delete_id` event, which in turn allows the event
-// mediator to return the ID to the object ID pool.
+/// "Raw" object handle - Provides the base functionality for wrapping object specific
+/// invariants.
+///
+/// # Lifecycle management: Removal
+///
+/// Most wrappers should have a drop implementation that sends the object's destructor request.
+/// Easies way to go about this is to use a [`ScopedObjectHandle`].
+///
+/// This also ensures that the server sends a `wl_display::delete_id` event, which among other
+/// things; allows the event mediator to return the object ID to the ID pool.
 #[pin_project::pin_project]
 pub struct ObjectHandle<I> {
     pub(crate) request: RequestHandle<I>,
@@ -26,27 +29,23 @@ impl<I> std::fmt::Debug for ObjectHandle<I> {
     }
 }
 
-pub enum ObjectHandleMessage {
-    Event(OpaqueMessage),
-    Error { code: u32, message: String },
-}
-
-pub type ObjectHandleTx = tokio::sync::mpsc::UnboundedSender<ObjectHandleMessage>;
-pub type ObjectHandleRx = tokio::sync::mpsc::UnboundedReceiver<ObjectHandleMessage>;
-
 impl<I> ObjectHandle<I> {
+    /// Retrieve the object's `ObjectId`.
     pub fn id(&self) -> ObjectId<I> {
         self.request.id
     }
 
+    /// Get the request part of the object handle.
     pub fn request(&self) -> &RequestHandle<I> {
         &self.request
     }
 
+    /// Get the event part of the object handle.
     pub fn event(&mut self) -> &mut EventHandle<I> {
         &mut self.event
     }
 
+    /// Split self into separate request and event handles..
     pub fn into_split(self) -> (RequestHandle<I>, EventHandle<I>) {
         let Self { request, event } = self;
         (request, event)

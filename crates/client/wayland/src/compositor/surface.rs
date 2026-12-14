@@ -5,10 +5,12 @@ use cosplay_protocols_wayland::wl_surface::{self, WlSurface};
 
 use crate::*;
 
+/// Type-state marker for [`SurfaceHandle`].
 pub struct Empty {
     _priv: (),
 }
 
+/// Type-state marker for [`SurfaceHandle`].
 pub struct Pending {
     /// Important to store a handle which is equal to or exceeds the lifetime of
     /// the buffer in order to avoid a destroy request on drop.
@@ -21,7 +23,7 @@ pub struct Pending {
 
 /// Handle to a `wl_surface` instance.
 ///
-/// It is up the the creator of WlSurface to ensure its roles do not change.
+/// It is up the the creator of this surface to ensure that its roles do not change.
 ///
 /// Drop implementation queues a [`wl_surface::Destroy`] request.
 pub struct SurfaceHandle<S> {
@@ -30,10 +32,14 @@ pub struct SurfaceHandle<S> {
 }
 
 impl<S> SurfaceHandle<S> {
+    /// Get the surface object's ID.
     pub fn id(&self) -> ObjectId<WlSurface> {
         self.inner.id()
     }
 
+    /// Create a `CallbackHandle` awaitable.
+    ///
+    /// See [`wl_surface::Frame`] for more.
     pub fn callback_frame(&self) -> Result<CallbackHandle, RequestError> {
         self.inner.request().init_callback(|id| wl_surface::Frame { callback: id })
     }
@@ -44,6 +50,7 @@ impl SurfaceHandle<Empty> {
         Self { state: Empty { _priv: () }, inner: handle.into() }
     }
 
+    /// Attach an available buffer to a surface and put it in a pending commit state.
     // FIXME: Return buffer if operation failed?
     pub fn attach(self, buffer: Option<ShmBuffer<Available>>) -> Result<SurfaceHandle<Pending>, RequestError> {
         self.inner.request().enqueue(wl_surface::Attach {
@@ -68,6 +75,9 @@ impl SurfaceHandle<Empty> {
 }
 
 impl SurfaceHandle<Pending> {
+    /// Commit the surface and put it back in an empty state.
+    ///
+    /// No buffer is returned if no buffer was provided to [SurfaceHandle::attach].
     // FIXME: Return buffer if operation failed?
     pub fn commit(self) -> Result<(SurfaceHandle<Empty>, Option<ShmBuffer<Committed>>), RequestError> {
         self.inner.request().enqueue(wl_surface::Commit)?;
@@ -79,6 +89,7 @@ impl SurfaceHandle<Pending> {
         Ok((this, buffer))
     }
 
+    /// Send a [`wl_surface::DamageBuffer`] request.
     pub fn damage_buffer(&self, rectangle: Rectangle) -> Result<(), RequestError> {
         // FIXME: What happens if coordinates are out of bounds?
         let Rectangle { x, y, width, height } = rectangle;

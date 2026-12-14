@@ -9,6 +9,7 @@ use tokio::sync::mpsc::error::TryRecvError;
 
 use crate::*;
 
+/// The event part of an [`ObjectHandle`]
 pub struct EventHandle<I> {
     pub(crate) inbound_rx: ObjectHandleRx,
     pub(crate) interface_marker: PhantomData<I>,
@@ -24,7 +25,9 @@ impl<I> std::fmt::Debug for EventHandle<I> {
     }
 }
 
+/// Error returned from [`EventHandle::recv`] and the like.
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum ObjectEventsError {
     #[error("Mediator down. Unable to receive any new events.")]
     MediatorDown,
@@ -35,12 +38,15 @@ pub enum ObjectEventsError {
 }
 
 impl<I> EventHandle<I> {
+    /// Create and iterator of events which have so far been forwarded by the event mediator.
     pub fn iter(&mut self) -> ObjectEventsIter<'_, I> {
         ObjectEventsIter::new(&mut self.inbound_rx)
     }
 
+    /// Wait for the next event to arrive.
+    ///
+    /// Returns immediately if some event are already queued by the [`EventMediator`].
     // IMPROVEMENT: Implement stream?
-
     pub async fn recv(&mut self) -> Result<I::Enum, ObjectEventsError>
     where
         I: Inbound<Event>,
@@ -49,7 +55,7 @@ impl<I> EventHandle<I> {
         convert_message::<I>(message)
     }
 
-    pub fn poll_recv(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<I::Enum, ObjectEventsError>>
+    pub(crate) fn poll_recv(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<I::Enum, ObjectEventsError>>
     where
         I: Inbound<Event> + Unpin,
     {
@@ -60,6 +66,9 @@ impl<I> EventHandle<I> {
     }
 }
 
+/// Iterator of queued object events.
+///
+/// Returned from [`EventHandle::iter`].
 pub struct ObjectEventsIter<'a, I> {
     inbound_rx: &'a mut ObjectHandleRx,
     interface_marker: PhantomData<I>,

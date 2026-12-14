@@ -6,7 +6,7 @@ use cosplay_protocols_wayland::{
     wl_shm::PixelFormat,
 };
 use cosplay_wayland_client::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
-use cosplay_xdg_shell_client::{TopLevelState, XdgWmBaseGlobal};
+use cosplay_xdg_shell_client::{ToplevelState, XdgWmBaseGlobal};
 
 mod cat;
 use cat::CatImage;
@@ -71,8 +71,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             toplevel_message = toplevel.next_state() => {
                 match toplevel_message? {
-                    TopLevelState::ShouldClose => break,
-                    TopLevelState::Configure { .. } => continue,
+                    ToplevelState::ShouldClose => break,
+                    ToplevelState::Configure { .. } => continue,
                 }
             }
         }

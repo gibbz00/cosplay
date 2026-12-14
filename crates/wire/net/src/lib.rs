@@ -27,6 +27,7 @@ pub type WaylandUnixStreamReadHalf = UnixStreamReadHalf<FD_BUFFER_SIZE>;
 /// Write half returned from [`WaylandUnixStream::into_split`].
 pub type WaylandUnixStreamWriteHalf = UnixStreamWriteHalf<FD_BUFFER_SIZE>;
 
+/// Create a connected socket pair. Primarily used for testing.
 pub fn new_pair() -> std::io::Result<(WaylandUnixStream, WaylandUnixStream)> {
     let (left, right) = rustix::net::socketpair(
         rustix::net::AddressFamily::UNIX,

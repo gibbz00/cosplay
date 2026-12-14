@@ -1,3 +1,5 @@
+//! Handle wrappers for `xdg-shell::wm_base`.
+
 use std::sync::Arc;
 
 use cosplay_core_client::*;
@@ -6,6 +8,25 @@ use cosplay_wayland_client::compositor::{CompositorHandle, Empty};
 
 use crate::*;
 
+/// Used to retrieve a handle from [`RegistryHandle::bind`].
+///
+/// Bind creates both a handle ([`XdgWmBaseGlobal`]) and an async task ([`WmHandlePingPong`]) for
+/// running the ping-pong requests. These are retrieved using [`XdgWmBaseGlobal::into_parts`].
+///
+/// # Example
+/// ```rust,no_run
+/// # use cosplay_xdg_shell_client::XdgWmBaseGlobal;
+/// async fn create_wm_base(registry_handle: &mut cosplay_core_client::RegistryHandle) {
+///     let (wm_base_handle, ping_pong_task) = registry_handle
+///         .bind::<XdgWmBaseGlobal>()
+///         .expect("Failed to bind xdg_wm_base global.")
+///         .into_parts();
+///
+///     tokio::spawn(ping_pong_task.run());
+///
+///     // Do whatever with `wm_base_handle`...
+/// }
+/// ```
 pub struct XdgWmBaseGlobal {
     handle: WmBaseHandle,
     task: WmHandlePingPong,
@@ -28,30 +49,41 @@ impl GlobalHandle for XdgWmBaseGlobal {
 }
 
 impl XdgWmBaseGlobal {
+    /// Split the global into the handle and the task components.
     pub fn into_parts(self) -> (WmBaseHandle, WmHandlePingPong) {
         let Self { handle, task } = self;
         (handle, task)
     }
 }
 
+/// Handle to a `xdg_wm_base` instance. Created from a [`XdgWmBaseGlobal`].
 pub struct WmBaseHandle {
-    // FIXME: Graceful destructor request: "Destroying a bound xdg_wm_base object while there are surfaces still alive created by this
-    // xdg_wm_base object instance is illegal and will result in a defunct_surfaces error."
+    // FIXME: Graceful destructor request: "Destroying a bound xdg_wm_base object while there are
+    // surfaces still alive created by this xdg_wm_base object instance is illegal and will result
+    // in a defunct_surfaces error."
     pub(super) request_handle: Arc<RequestHandle<XdgWmBase>>,
 }
 
 impl WmBaseHandle {
+    /// Create a new [`Toplevel`] instance.
+    ///
+    /// This takes care of all the intermediary surface the setup intricates.
     pub async fn create_toplevel(&self, compositor: &CompositorHandle) -> Result<ToplevelHandle<Empty>, ToplevelCreateError> {
         ToplevelHandle::new(self, compositor).await
     }
 }
 
+/// Actor responsible for responding to [`Ping`] events with [`Pong`] requests.
+///
+/// The task is created [`XdgWmBaseGlobal`], but won't process anything until
+/// [`WmHandlePingPong::run`] is called.
 pub struct WmHandlePingPong {
     request_handle: Arc<RequestHandle<XdgWmBase>>,
     event_handle: EventHandle<XdgWmBase>,
 }
 
 impl WmHandlePingPong {
+    /// Begin processing ping events.
     pub async fn run(mut self) {
         loop {
             match self.event_handle.recv().await {

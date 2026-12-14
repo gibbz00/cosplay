@@ -11,14 +11,21 @@ use cosplay_protocols_wayland::{
 
 use crate::*;
 
+/// Type state marker for [`ShmBuffer`].
 pub struct Committed {
     _priv: (),
 }
 
+/// Type state marker for [`ShmBuffer`].
 pub struct Available {
     _priv: (),
 }
 
+/// Type-safe wrapper for reading and writing to shared memory buffers.
+///
+/// Coordinates interactions with `wl_shm_pool`, and `wl_buffer`.
+///
+/// Created with [`ShmHandle::create_shm_buffer`].
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
 
@@ -56,13 +63,16 @@ impl<S> ShmBuffer<S> {
         self.buffer_handle.id()
     }
 
-    /// width * height * bytes_per_pixel
+    /// Returns `width * height * bytes_per_pixel`.
     // Never empty since ShmRegion::new requires len of NonZeroUsize.
     #[expect(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.region.len()
     }
 
+    /// Get buffer dimensions.
+    ///
+    /// Use [`ShmBuffer::len`] to get the total number of bytes in use.
     pub fn dimensions(&self) -> Dimensions {
         self.dimensions
     }
@@ -145,6 +155,7 @@ impl ShmBuffer<Available> {
         unsafe { self.region.write(src) };
     }
 
+    /// Get a mutable reference for safe buffer reads and writes.
     pub fn as_mut_slice(&mut self) -> &mut [u8] {
         // SAFETY: See safety section of implementation block comment.
         unsafe { self.region.as_mut_slice() }
@@ -187,7 +198,9 @@ impl ShmBuffer<Available> {
 }
 
 impl ShmBuffer<Committed> {
-    // FIXME: Return commit buffer back if request error?
+    /// Wait for a committed buffer to be released by the server, for it to then
+    /// be available for making reads and writes to.
+    // FIXME: Return commit buffer back if event error?
     pub async fn release(mut self) -> Result<ShmBuffer<Available>, ObjectEventsError> {
         // wl_buffer interface is frozen to one event, no need to match on them.
         self.buffer_handle.event().recv().await?;
@@ -203,6 +216,22 @@ impl ShmBuffer<Committed> {
             region,
         })
     }
+}
+
+/// Error returned from [`ShmBuffer::resize`].
+#[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
+pub enum BufferResizeError {
+    #[error("Failed to forward buffer destroy request: {0}")]
+    DestroyRequest(RequestError),
+    #[error("Failed to forward pool resize request: {0}")]
+    ResizeRequest(RequestError),
+    #[error("Failed to forward buffer create request: {0}")]
+    CreateRequest(RequestError),
+    #[error("Invalid buffer size parameters provided: {0}")]
+    SizeError(#[from] BufferSizeError),
+    #[error("Failed to perform memory remap: {0}")]
+    MemoryRemap(#[from] std::io::Error),
 }
 
 #[cfg(test)]

@@ -2,10 +2,12 @@ use std::{ffi::c_void, num::NonZeroUsize, os::fd::OwnedFd, sync::Arc};
 
 use rustix::mm::{MapFlags, MremapFlags, ProtFlags};
 
-/// Shared memory mapped region to an in-memory file that has
-/// been sent to the server with `wl_shm::create_pool`.
+/// Shared memory mapped region to an in-memory file that has been sent to the server using
+/// [`cosplay_protocols_wayland::wl_shm::CreatePool`].
+///
+/// Drop implementation calls `munmap`.
 #[derive(Debug)]
-pub struct ShmRegion {
+pub(crate) struct ShmRegion {
     wide_ptr: ShmPointer,
     // For resizing.
     fd: Arc<OwnedFd>,
@@ -28,7 +30,9 @@ impl Drop for ShmPointer {
     }
 }
 
+/// Shared memory specific errors of [`CreateShmBufferError`](crate::shared_memory::CreateShmBufferError).
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum CreateShmRegionError {
     #[error("Failed to invoke `memfd_create`: {0}")]
     FdCreate(std::io::Error),

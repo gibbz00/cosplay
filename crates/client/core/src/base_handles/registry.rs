@@ -3,13 +3,21 @@ use cosplay_protocols_wayland::wl_registry::{self, WlRegistry, WlRegistryEvent};
 
 use crate::*;
 
-/// Intended to only be implemented for handles retrievable from [`RegistryHandle::bind`].
+/// Intended be implemented for handles retrievable from [`RegistryHandle::bind`].
+///
+/// Such handles would normally encapulate invariants specific to [`Self::Interface`].
 pub trait GlobalHandle {
+    #[allow(missing_docs)]
     type Interface;
 
+    /// Setup function for creating [`Self`] from a raw [`ObjectHandle`].
     fn from_raw(handle: ObjectHandle<Self::Interface>) -> Self;
 }
 
+/// Encapsulation of `wl_registry` returned from [`ClientSetup::setup`].
+///
+/// Keeps track of all globals advertised through [`wl_registry::Global`] and
+/// [`wl_registry::GlobalRemove`].
 pub struct RegistryHandle {
     handle: ObjectHandle<WlRegistry>,
     registry_map: RegistryMap,
@@ -31,11 +39,17 @@ impl RegistryHandle {
         Self { handle, registry_map: Default::default() }
     }
 
-    /// Bind to a global handle wrapper `H`
+    /// Bind to a [`GlobalHandle`] wrapper `H`.
     ///
     /// These handles encapsulate common interface-specific logic. Users that
     /// want some more granular control over the bound object can instead use
     /// [`Self::bind_raw`].
+    ///
+    /// Both methods require that the server has adverstised the global
+    /// through [`wl_registry::Global`]. As such, it is often a good idea
+    /// to call [`SyncHandle::sync`] after before the first bind. Attempting
+    /// to bind to globals which have yet to be advertised results in a
+    /// [`BindError::NotRegistered`] error being returned.
     pub fn bind<H: GlobalHandle>(&mut self) -> Result<H, BindError>
     where
         H::Interface: Interface,
@@ -45,8 +59,8 @@ impl RegistryHandle {
 
     /// Create a raw [`ObjectHandle`] for a registered global instance of `I`.
     ///
-    /// Many object will have wrappers, just like RegistryHandle is a wrapper
-    /// for `ObjectHandle<WlRegistry>`, for encapsulating interface-specific
+    /// Many object will have wrappers, (just like RegistryHandle is a wrapper
+    /// for `ObjectHandle<WlRegistry>`), for encapsulating interface-specific
     /// logic. Such globals can instead be bound by using [`Self::bind`].
     pub fn bind_raw<I: Interface>(&mut self) -> Result<ObjectHandle<I>, BindError> {
         // Make sure that map is up to date.

@@ -6,6 +6,7 @@ use cosplay_protocols_wayland::wl_callback::WlCallback;
 
 use crate::*;
 
+/// The request part of an [`ObjectHandle`]
 pub struct RequestHandle<I> {
     pub(crate) id: ObjectId<I>,
     pub(crate) resolved_version: u32,
@@ -29,6 +30,7 @@ impl<I> std::fmt::Debug for RequestHandle<I> {
 
 /// Common request errors.
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum RequestError {
     #[error("Failed to allocate a new object ID. No ID available.")]
     NoIdAvailable,
@@ -39,6 +41,7 @@ pub enum RequestError {
 }
 
 impl<I> RequestHandle<I> {
+    /// Enqueue a request to the [`RequestQueue`].
     pub fn enqueue<M: Message<Interface = I> + EncodeMessage>(&self, message: M) -> Result<(), RequestError> {
         self.request_queue_tx
             .send(OpaqueMessage::from_concrete(self.id, message))
@@ -46,6 +49,7 @@ impl<I> RequestHandle<I> {
             .map_err(|_| RequestError::RequestQueueDown)
     }
 
+    /// Create a wl_callback object.
     pub fn init_callback<M: Message<Interface = I> + EncodeMessage>(
         &self,
         create_request: impl FnOnce(ObjectId<WlCallback>) -> M,
@@ -53,6 +57,7 @@ impl<I> RequestHandle<I> {
         self.init_subobject(create_request).map(CallbackHandle::new)
     }
 
+    /// Create a subobject of the current object to which this request handle belongs to.
     pub fn init_subobject<M: Message<Interface = I> + EncodeMessage, J: Interface>(
         &self,
         create_request: impl FnOnce(ObjectId<J>) -> M,

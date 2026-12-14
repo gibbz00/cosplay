@@ -7,14 +7,19 @@ use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display};
 
 use crate::*;
 
-/// Respective requests should be sent before
-pub enum MediatorMessage {
+/// Respective requests should be sent before.
+pub(crate) enum MediatorMessage {
     Register(OpaqueObjectId, ObjectHandleTx),
 }
 
 pub type MediatorTx = tokio::sync::mpsc::UnboundedSender<MediatorMessage>;
 pub type MediatorRx = tokio::sync::mpsc::UnboundedReceiver<MediatorMessage>;
 
+/// Actor responsible for reading inbound events, and then forward them to the
+/// corresponding object handles.
+///
+/// The medaitor is set up by calling [`ClientSetup::setup`], but won't process
+/// anything until [`EventMediator::run`] is called.
 pub struct EventMediator {
     reader: WaylandMessageStream<WaylandUnixStreamReadHalf>,
     mediator_rx: MediatorRx,
@@ -31,6 +36,7 @@ impl EventMediator {
         (tx, this)
     }
 
+    /// Begin processing inbound events.
     pub async fn run(mut self) {
         loop {
             tokio::select! {

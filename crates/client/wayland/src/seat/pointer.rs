@@ -7,6 +7,7 @@ use cosplay_protocols_wayland::{
 
 use crate::*;
 
+/// Handle to a `wl_pointer` returned from [`SeatHandle::get_pointer`].
 #[derive(Debug)]
 pub struct PointerHandle {
     inner: ScopedObjectHandle<WlPointer>,
@@ -26,15 +27,18 @@ impl DeviceHandle for PointerHandle {
     }
 }
 
+/// Error returned from [`PointerHandle::next_event`].
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum PointerEventError {
-    #[error("Pointer capability removed event received. All further pointer actions will error.")]
+    #[error("Pointer capability removed event received. Further pointer actions will all error.")]
     CapabilityRemoved,
     #[error("Failed to process inbound event: {0}")]
     Events(#[from] ObjectEventsError),
 }
 
 impl PointerHandle {
+    /// Wait for the next [`WlPointerEvent`].
     // TODO: Somewhat temporary. May happen to be removed once proper event framing is implemented.
     pub async fn next_event(&mut self) -> Result<WlPointerEvent, PointerEventError> {
         if !self.capability.is_active() {

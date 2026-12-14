@@ -7,6 +7,9 @@ use cosplay_protocols_wayland::wl_callback::{WlCallback, WlCallbackEvent};
 
 use crate::*;
 
+/// `wl_callback` wrapper returned from [`SyncHandle`] and the like.
+///
+/// Implements `Future` which finishes when the a `wl_callback::done` has been received.
 #[pin_project::pin_project]
 pub struct CallbackHandle {
     #[pin]

@@ -1,3 +1,8 @@
+//! Utilities for testing client functionality without the need of a dedicated Wayland server.
+
+// TEMP:
+#![allow(missing_docs)]
+
 use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 
 use cosplay_agent::object_id_pool::ObjectIdReturner;
@@ -9,10 +14,11 @@ use crate::*;
 
 pub struct TestDriver {
     handle: ObjectHandle<WlRegistry>,
-    pub id_returner: ObjectIdReturner,
-    pub mediator_rx: MediatorRx,
+    // TEMP:
+    _id_returner: ObjectIdReturner,
+    mediator_rx: MediatorRx,
     pub request_queue_rx: RequestQueueRx,
-    pub inbound_map: HashMap<OpaqueObjectId, ObjectHandleTx>,
+    inbound_map: HashMap<OpaqueObjectId, ObjectHandleTx>,
 }
 
 impl Default for TestDriver {
@@ -51,7 +57,7 @@ impl TestDriver {
 
         Self {
             handle: registry,
-            id_returner,
+            _id_returner: id_returner,
             mediator_rx,
             request_queue_rx,
             inbound_map,

@@ -1,3 +1,5 @@
+//! Items for managing compositor surfaces and regions.
+
 mod handle;
 pub use handle::CompositorHandle;
 

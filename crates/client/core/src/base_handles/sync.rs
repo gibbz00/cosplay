@@ -17,7 +17,9 @@ pub struct SyncHandle {
     request_handle: RequestHandle<WlDisplay>,
 }
 
+/// Error returned from [`SyncHandle::sync`].
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum SyncError {
     #[error("Failed to send sync request: {0}")]
     Request(#[from] RequestError),
@@ -42,6 +44,20 @@ impl SyncHandle {
         Self { request_handle }
     }
 
+    /// Roundtrip sync.
+    ///
+    /// Useful for ensuring that a server has finished processing any previous
+    /// requests. Does this by send a [`cosplay_protocols_wayland::wl_display::Sync`] request and
+    /// then waiting for a [`cosplay_protocols_wayland::wl_callback::Done`].
+    ///
+    /// ```rust,no_run
+    /// # async fn example(sync_handle: &cosplay_core_client::SyncHandle) {
+    /// sync_handle
+    ///     .sync()
+    ///     .await
+    ///     .expect("Failed to process done event.");
+    /// # }
+    /// ```
     pub async fn sync(&self) -> Result<(), SyncError> {
         self.request_handle
             .init_callback(|id| wl_display::Sync { callback: id })?

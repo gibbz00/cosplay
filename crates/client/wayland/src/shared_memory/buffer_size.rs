@@ -1,7 +1,6 @@
 use std::num::NonZeroUsize;
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_core_client::RequestError;
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 
 pub(crate) struct BufferSizeParameters {
@@ -13,7 +12,9 @@ pub(crate) struct BufferSizeParameters {
     pub(crate) stride: i32,
 }
 
+/// Error returned from attempting to create or resize buffers with invalid size parameters.
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum BufferSizeError {
     #[error("Bytes per pixel for format not known.")]
     UnknownPixelDensity,
@@ -37,18 +38,4 @@ impl BufferSizeParameters {
 
         Ok(Self { len, size, height, width, stride })
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum BufferResizeError {
-    #[error("Failed to forward buffer destroy request: {0}")]
-    DestroyRequest(RequestError),
-    #[error("Failed to forward pool resize request: {0}")]
-    ResizeRequest(RequestError),
-    #[error("Failed to forward buffer create request: {0}")]
-    CreateRequest(RequestError),
-    #[error("Invalid buffer size parameters provided: {0}")]
-    SizeError(#[from] BufferSizeError),
-    #[error("Failed to perform memory remap: {0}")]
-    MemoryRemap(#[from] std::io::Error),
 }

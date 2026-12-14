@@ -8,7 +8,8 @@ use crate::*;
 
 /// Handle to a `wl_shm` instance.
 ///
-/// Drop implementation automatically queue a [`wl_shm::Release`] request.
+/// Drop implementation will both queue a [`wl_shm::Release`] request in
+/// addition to performing a local `munmap`.
 pub struct ShmHandle {
     inner: ScopedObjectHandle<WlShm>,
     supported_formats: HashSet<PixelFormat>,
@@ -48,7 +49,9 @@ impl ShmHandle {
     }
 }
 
+/// Error returned from [`ShmHandle::create_shm_buffer`].
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum CreateShmBufferError {
     #[error("Format not processed from a `wl_shm::format` event.")]
     UnsupportedPixelFormat,

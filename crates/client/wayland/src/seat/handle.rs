@@ -29,7 +29,9 @@ impl GlobalHandle for SeatHandle {
     }
 }
 
+/// Error returned from `SeatHandle::get_{pointer,keyboard,touch}`.
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum SeatGetInputError {
     #[error("Failed to initialize input object: {0}")]
     Init(#[from] RequestError),
@@ -40,18 +42,52 @@ pub enum SeatGetInputError {
 }
 
 impl SeatHandle {
+    /// Get the seat object's ID.
     pub fn id(&self) -> ObjectId<WlSeat> {
         self.inner.id()
     }
 
+    /// Get a [`PointerHandle`].
+    ///
+    /// Requires that pointer support has been advertised with
+    /// [`cosplay_protocols_wayland::wl_seat::Capabilities`]. It is therefore a good idea perform a
+    /// roundtrip sync before the first `get_pointer()` request.
+    ///
+    /// ```rust,no_run
+    /// # use cosplay_wayland_client::seat::SeatHandle;
+    /// async fn create_pointer(
+    ///     registry_handle: &mut cosplay_core_client::RegistryHandle,
+    ///     sync_handle: &cosplay_core_client::SyncHandle,
+    /// ) {
+    ///     let mut seat = registry_handle
+    ///         .bind::<SeatHandle>()
+    ///         .expect("Failed to bind to wl_seat global");
+    ///
+    ///     // Roundtrip to ensure seat capability exchange has finished.
+    ///     sync_handle
+    ///         .sync()
+    ///         .await
+    ///         .expect("Failed to perform roundtrip sync.");
+    ///
+    ///     let mut pointer = seat
+    ///         .get_pointer()
+    ///         .expect("Failed to get pointer from seat.");
+    /// }
+    /// ```
     pub fn get_pointer(&mut self) -> Result<PointerHandle, SeatGetInputError> {
         self.get_device_impl()
     }
 
+    /// Get a [`KeyboardHandle`].
+    ///
+    /// See [`Self::get_pointer`] for more.
     pub fn get_keyboard(&mut self) -> Result<KeyboardHandle, SeatGetInputError> {
         self.get_device_impl()
     }
 
+    /// Get a [`TouchHandle`].
+    ///
+    /// See [`Self::get_pointer`] for more.
     pub fn get_touch(&mut self) -> Result<TouchHandle, SeatGetInputError> {
         self.get_device_impl()
     }

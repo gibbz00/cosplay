@@ -19,7 +19,7 @@ impl GlobalHandle for CompositorHandle {
 }
 
 impl CompositorHandle {
-    // Wrapper for sending [`wl_compositor::CreateSurface`].
+    /// Create a new [`SurfaceHandle`].
     pub fn create_surface(&self) -> Result<SurfaceHandle<Empty>, RequestError> {
         self.handle
             .request()
@@ -27,7 +27,7 @@ impl CompositorHandle {
             .map(SurfaceHandle::empty)
     }
 
-    // Wrapper for sending [`wl_compositor::CreateRegion`].
+    /// Create a new [`RegionHandle`].
     pub fn create_region(&self) -> Result<RegionHandle, RequestError> {
         self.handle
             .request()

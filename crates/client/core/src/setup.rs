@@ -9,9 +9,12 @@ use crate::*;
 type SocketWrite = WaylandMessageSink<WaylandUnixStreamWriteHalf>;
 type SocketRead = WaylandMessageStream<WaylandUnixStreamReadHalf>;
 
+/// See [`ClientSetup::setup`].
 pub struct ClientSetup {}
 
+/// Returned from [`ClientSetup::setup`]
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum ClientSetupError {
     #[error("Failed to resolve wayland socket path: {0}")]
     PathResolver(#[from] SocketPathError),
@@ -22,11 +25,39 @@ pub enum ClientSetupError {
 }
 
 impl ClientSetup {
+    /// Perform the wayland client setup procedure:
+    ///
+    /// * Resolves the server socket path using the steps described in [`SocketPath::resolve`].
+    /// * Connects to server socket using [`cosplay_net::WaylandUnixStream::connect`].
+    /// * Sends the initial `wl_display::get_registry` .
+    /// * Sets up communication channels for the [`RegistryHandle`], the [`RequestQueue`], and the
+    ///   [`EventMediator`],
+    ///
+    /// The setup function returns futures that need to be driven by the user, reason being that
+    /// `cosplay` tries to be executor agnostic. More specifically, both request queue and event
+    /// mediator are normally spawned immediately after setup as background tasks.
+    ///
+    /// # Example
+    ///
+    /// ```rust,no_run
+    /// # async fn ex() -> Result<(), Box<dyn std::error::Error>> {
+    /// let (request_queue, event_mediator, mut registry_handle, sync_handle) =
+    ///     cosplay_core_client::ClientSetup::setup(None).await?;
+    ///
+    /// tokio::spawn(request_queue.run());
+    /// tokio::spawn(event_mediator.run());
+    ///
+    /// // Sync roundtrip to ensure that all globals have been advertised.
+    /// sync_handle.sync().await?;
+    ///
+    /// // `registry.bind()` can now be used to get handles for globals.
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn setup(path: Option<&Path>) -> Result<(RequestQueue, EventMediator, RegistryHandle, SyncHandle), ClientSetupError> {
         let (reader, mut writer) = Self::init_socket_halves(path)?;
 
-        // == Init ID pool.
-
+        // Init ID pool.
         let (id_retriever, id_returner) = cosplay_agent::object_id_pool::create();
         // Skip first since it is for `wl_display`.
         id_retriever.try_next();
