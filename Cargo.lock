@@ -135,7 +135,6 @@ dependencies = [
  "async-channel",
  "cosplay-codec",
  "cosplay-protocols-wayland",
- "impl-tools",
  "sealed",
  "thiserror",
 ]
@@ -151,7 +150,6 @@ dependencies = [
  "bytes",
  "cosplay-ancillary",
  "futures-util",
- "impl-tools",
  "sealed",
  "thiserror",
  "tokio",
@@ -166,7 +164,6 @@ dependencies = [
  "cosplay-codec",
  "cosplay-net",
  "cosplay-protocols-wayland",
- "impl-tools",
  "pin-project",
  "sealed",
  "serial_test",
@@ -253,7 +250,6 @@ dependencies = [
  "cosplay-codec",
  "cosplay-core-client",
  "cosplay-protocols-wayland",
- "impl-tools",
  "rustix",
  "sealed",
  "thiserror",
@@ -369,30 +365,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
-]
-
-[[package]]
-name = "impl-tools"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b03e37277215a23886b25b386775553bf5f380691ea0b5fad6e74a6c2a8617a2"
-dependencies = [
- "autocfg",
- "impl-tools-lib",
- "proc-macro-error3",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "impl-tools-lib"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd7947353f97f01aadba80214d75253db73a66c0310f4e4608f4a71ffcea8217"
-dependencies = [
- "proc-macro-error3",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -570,27 +542,6 @@ checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
 dependencies = [
  "proc-macro2",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "proc-macro-error-attr3"
-version = "3.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0084e6206a967a2dad822180626b2f6b07a3b379325e8f1ec0438e33a469ba7"
-dependencies = [
- "proc-macro2",
- "quote",
-]
-
-[[package]]
-name = "proc-macro-error3"
-version = "3.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cf066225f2373bc711684792b69bdeac0356019b007e721090c24d92d5d5a50"
-dependencies = [
- "proc-macro-error-attr3",
- "proc-macro2",
- "quote",
 ]
 
 [[package]]

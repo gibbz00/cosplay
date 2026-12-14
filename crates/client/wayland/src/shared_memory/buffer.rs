@@ -19,7 +19,6 @@ pub struct Available {
     _priv: (),
 }
 
-#[impl_tools::autoimpl(Debug)]
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
 
@@ -36,6 +35,20 @@ pub struct ShmBuffer<S> {
     /// before the receival of a `wl_buffer::release` event. (See the official
     /// `wl_surface::attach` documentation for more.)
     region: ShmRegion,
+}
+
+// WORKAROUND: avoid Debug bounds on S which comes with std derive.
+impl<S> std::fmt::Debug for ShmBuffer<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ShmBuffer")
+            .field("state_marker", &self.state_marker)
+            .field("pixel_format", &self.pixel_format)
+            .field("dimensions", &self.dimensions)
+            .field("pool_handle", &self.pool_handle)
+            .field("buffer_handle", &self.buffer_handle)
+            .field("region", &self.region)
+            .finish()
+    }
 }
 
 impl<S> ShmBuffer<S> {

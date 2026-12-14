@@ -9,10 +9,19 @@ use tokio::sync::mpsc::error::TryRecvError;
 
 use crate::*;
 
-#[impl_tools::autoimpl(Debug)]
 pub struct EventHandle<I> {
     pub(crate) inbound_rx: ObjectHandleRx,
     pub(crate) interface_marker: PhantomData<I>,
+}
+
+// WORKAROUND: avoid Debug bounds on I which comes with std derive.
+impl<I> std::fmt::Debug for EventHandle<I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventHandle")
+            .field("inbound_rx", &self.inbound_rx)
+            .field("interface_marker", &self.interface_marker)
+            .finish()
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

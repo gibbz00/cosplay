@@ -4,7 +4,6 @@ use cosplay_codec::{EncodeMessage, Message, ReleaseRequest};
 
 use crate::*;
 
-#[impl_tools::autoimpl(Debug)]
 pub struct ScopedObjectHandle<I: ReleaseRequest>(Option<ObjectHandle<I>>)
 where
     I::Message: Message<Interface = I> + EncodeMessage;
@@ -55,6 +54,16 @@ where
         if let Some(inner) = &mut self.0 {
             let _ = inner.request().enqueue(I::message());
         }
+    }
+}
+
+// WORKAROUND: avoid Debug bounds on I which comes with std derive.
+impl<I: ReleaseRequest> std::fmt::Debug for ScopedObjectHandle<I>
+where
+    I::Message: Message<Interface = I> + EncodeMessage,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ScopedObjectHandle").field(&self.0).finish()
     }
 }
 

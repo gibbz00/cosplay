@@ -14,7 +14,6 @@ cosplay-net.workspace = true
 
 cosplay-protocols-wayland.workspace = true
 
-impl-tools.workspace = true
 pin-project.workspace = true
 sealed.workspace = true
 thiserror.workspace = true

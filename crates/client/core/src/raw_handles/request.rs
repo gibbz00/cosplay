@@ -6,13 +6,25 @@ use cosplay_protocols_wayland::wl_callback::WlCallback;
 
 use crate::*;
 
-#[impl_tools::autoimpl(Debug)]
 pub struct RequestHandle<I> {
     pub(crate) id: ObjectId<I>,
     pub(crate) resolved_version: u32,
     pub(crate) id_retriever: Arc<ObjectIdRetriever<cosplay_agent::agent_marker::Client>>,
     pub(crate) mediator_tx: MediatorTx,
     pub(crate) request_queue_tx: RequestQueueTx,
+}
+
+// WORKAROUND: avoid Debug bounds on I which comes with std derive.
+impl<I> std::fmt::Debug for RequestHandle<I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RequestHandle")
+            .field("id", &self.id)
+            .field("resolved_version", &self.resolved_version)
+            .field("id_retriever", &self.id_retriever)
+            .field("mediator_tx", &self.mediator_tx)
+            .field("request_queue_tx", &self.request_queue_tx)
+            .finish()
+    }
 }
 
 /// Common request errors.

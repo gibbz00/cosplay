@@ -23,10 +23,46 @@ impl std::fmt::Display for OpaqueObjectId {
 }
 
 /// Wrapper around an [`OpaqueObjectId`] but with an interface type parameter assigned to it.
-#[impl_tools::autoimpl(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId<I> {
     pub(crate) inner: OpaqueObjectId,
     pub(crate) interface_marker: PhantomData<I>,
+}
+
+// WORKAROUND: avoid trait bounds on placed on I which comes with std derive.
+mod id_derives {
+    use super::ObjectId;
+
+    impl<I> std::fmt::Debug for ObjectId<I> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("ObjectId")
+                .field("inner", &self.inner)
+                .field("interface_marker", &self.interface_marker)
+                .finish()
+        }
+    }
+
+    impl<I> Clone for ObjectId<I> {
+        fn clone(&self) -> Self {
+            *self
+        }
+    }
+
+    impl<I> Copy for ObjectId<I> {}
+
+    impl<I> PartialEq for ObjectId<I> {
+        fn eq(&self, other: &Self) -> bool {
+            self.inner == other.inner && self.interface_marker == other.interface_marker
+        }
+    }
+
+    impl<I> Eq for ObjectId<I> {}
+
+    impl<I> std::hash::Hash for ObjectId<I> {
+        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+            self.inner.hash(state);
+            self.interface_marker.hash(state);
+        }
+    }
 }
 
 impl<I> ObjectId<I> {
@@ -56,7 +92,6 @@ pub struct OpaqueNewObjectId {
 }
 
 /// `new_id` message argument. Wraps an [`ObjectId<I>`].
-#[impl_tools::autoimpl(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NewObjectId<I>(pub(crate) ObjectId<I>);
 
 impl<I> NewObjectId<I> {
@@ -73,5 +108,37 @@ impl<I> NewObjectId<I> {
     /// Promote a new_id to a regular [`ObjectId`]
     pub const fn promote(self) -> ObjectId<I> {
         self.0
+    }
+}
+
+mod new_id_derives {
+    use super::NewObjectId;
+
+    impl<I> std::fmt::Debug for NewObjectId<I> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_tuple("NewObjectId").field(&self.0).finish()
+        }
+    }
+
+    impl<I> Clone for NewObjectId<I> {
+        fn clone(&self) -> Self {
+            *self
+        }
+    }
+
+    impl<I> Copy for NewObjectId<I> {}
+
+    impl<I> PartialEq for NewObjectId<I> {
+        fn eq(&self, other: &Self) -> bool {
+            self.0 == other.0
+        }
+    }
+
+    impl<I> Eq for NewObjectId<I> {}
+
+    impl<I> std::hash::Hash for NewObjectId<I> {
+        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+            self.0.hash(state);
+        }
     }
 }

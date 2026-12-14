@@ -7,10 +7,19 @@ const BROADCAST_CAPACITY: usize = 1;
 type RemovedCapabilityTx<T> = tokio::sync::broadcast::Sender<PhantomData<T>>;
 type RemovedCapabilityRx<T> = tokio::sync::broadcast::Receiver<PhantomData<T>>;
 
-#[impl_tools::autoimpl(Debug)]
 pub struct CapabilityRemovedRx<T> {
     rx: RemovedCapabilityRx<T>,
     active: bool,
+}
+
+// WORKAROUND: avoid Debug bounds on I which comes with std derive.
+impl<I> std::fmt::Debug for CapabilityRemovedRx<I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CapabilityRemovedRx")
+            .field("rx", &self.rx)
+            .field("active", &self.active)
+            .finish()
+    }
 }
 
 impl<T> CapabilityRemovedRx<T> {

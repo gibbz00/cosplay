@@ -53,11 +53,21 @@ pub fn create<A: ObjectIdBounds>() -> (ObjectIdRetriever<A>, ObjectIdReturner) {
 /// Handle for removing object IDs from the object ID pool.
 ///
 /// Intended to be used  items that create `new_id`s.
-#[impl_tools::autoimpl(Debug)]
 pub struct ObjectIdRetriever<A> {
     next: AtomicU32,
     rx: async_channel::Receiver<OpaqueObjectId>,
     bounds_marker: PhantomData<A>,
+}
+
+// WORKAROUND: avoid Debug bounds on A which comes with std derive.
+impl<A> std::fmt::Debug for ObjectIdRetriever<A> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ObjectIdRetriever")
+            .field("next", &self.next)
+            .field("rx", &self.rx)
+            .field("bounds_marker", &self.bounds_marker)
+            .finish()
+    }
 }
 
 impl<A: ObjectIdBounds> ObjectIdRetriever<A> {
