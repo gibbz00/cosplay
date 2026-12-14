@@ -79,7 +79,7 @@ mod serde_impl {
             insert(&mut external_interfaces, "c", "bar");
             insert(&mut external_interfaces, "d", "bar");
 
-            let expected = GeneratorConfig { external_interfaces, name_mappings: Default::default() };
+            let expected = GeneratorConfig { external_interfaces, ..Default::default() };
 
             let actual = toml::from_str::<GeneratorConfig>(toml).unwrap();
 

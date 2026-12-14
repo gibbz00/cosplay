@@ -1,5 +1,6 @@
 use cosplay_xml::{Cname, Interface, Message};
 use quote::quote;
+use syn::parse_quote;
 
 use crate::*;
 
@@ -12,7 +13,7 @@ pub struct InterfaceContext<'a> {
 }
 
 impl InterfaceItem {
-    pub fn quote(interface: Interface, ctx: InterfaceContext) -> proc_macro2::TokenStream {
+    pub fn quote(interface: Interface, ctx: InterfaceContext) -> syn::Item {
         let Interface { name, description, requests, events, enums, version, frozen } = interface;
 
         let module_name = IdentifierItem::module_name(&name);
@@ -37,7 +38,7 @@ impl InterfaceItem {
 
         let enums = EnumItem::quote_list(enums, EnumContext { interface_name: &name, name_mappings: ctx.name_mappings });
 
-        quote! {
+        parse_quote! {
             pub mod #module_name {
                 #doc
                 pub struct #ident;

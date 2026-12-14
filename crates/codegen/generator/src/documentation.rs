@@ -36,8 +36,6 @@ impl DocumentationItem {
 
         match outer_attribute {
             true => quote! {
-                // TEMP: upstream fix?
-                #[allow(clippy::doc_lazy_continuation)]
                 #( #[doc = #lines] )*
             },
             false => quote! { #( #![doc = #lines] )* },
@@ -47,8 +45,9 @@ impl DocumentationItem {
 
 #[cfg(test)]
 mod tests {
+    use syn::parse_quote;
+
     use super::*;
-    use crate::*;
 
     fn mock_doc(outer_attribute: bool) -> proc_macro2::TokenStream {
         let description = Description {
@@ -63,13 +62,12 @@ mod tests {
     fn outer() {
         let doc = mock_doc(true);
 
-        let actual = Generator::format(quote! {
+        let actual = prettyplease::unparse(&parse_quote! {
             #doc
             struct Foo;
         });
 
         let expected = indoc::indoc! {"
-            #[allow(clippy::doc_lazy_continuation)]
             /// Some title.
             ///
             /// A body.
@@ -83,7 +81,7 @@ mod tests {
     fn inner() {
         let doc = mock_doc(false);
 
-        let actual = Generator::format(quote! {
+        let actual = prettyplease::unparse(&parse_quote! {
             mod foo {
                 #doc
             }

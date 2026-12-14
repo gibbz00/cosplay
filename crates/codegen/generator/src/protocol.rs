@@ -1,26 +1,28 @@
 use cosplay_xml::Protocol;
-use quote::quote;
+use syn::parse_quote;
 
 use crate::*;
 
 pub struct ProtocolItem;
 
 impl ProtocolItem {
-    pub fn quote(protocol: Protocol, config: GeneratorConfig) -> proc_macro2::TokenStream {
+    pub fn quote_file(protocol: Protocol, config: GeneratorConfig) -> syn::File {
         let Protocol { description, interfaces, .. } = protocol;
 
-        let GeneratorConfig { external_interfaces, name_mappings } = &config;
+        let GeneratorConfig { prelude, external_interfaces, name_mappings } = &config;
 
         let description_comment = DocumentationItem::quote_inner(description.as_ref());
 
-        let interface_modules = interfaces
+        let items = interfaces
             .into_iter()
             .map(|interface| InterfaceItem::quote(interface, InterfaceContext { external_interfaces, name_mappings }));
 
-        quote! {
+        parse_quote! {
+            #prelude
+
             #description_comment
 
-            #(#interface_modules)*
+            #(#items)*
         }
     }
 }
