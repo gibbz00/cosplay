@@ -165,6 +165,8 @@ mod tests {
         assert!(returner.return_id(id).is_err());
     }
 
+    // FIXME: Missing tests.
+
     #[test]
     fn client_pool_increment_exhausted() {}
 

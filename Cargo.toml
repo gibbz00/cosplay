@@ -1,6 +1,6 @@
 [workspace]
 members = [
-  "crates/agent/common",
+  "crates/agent",
   "crates/client/*",
   "crates/codegen/*",
   "crates/protocols/*",
@@ -25,14 +25,14 @@ cosplay-net = { path = "./crates/wire/net" }
 cosplay-generator = { path = "./crates/codegen/generator" }
 cosplay-scanner = { path = "./crates/codegen/scanner" }
 cosplay-xml = { path = "./crates/codegen/xml" }
-# Agent
-cosplay-agent = { path = "./crates/agent/common" }
-cosplay-core-client = { path = "./crates/client/core" }
-cosplay-wayland-client = { path = "./crates/client/wayland" }
-cosplay-xdg-shell-client = { path = "./crates/client/xdg-shell" }
 # Protocols
 cosplay-protocols-wayland = { path = "./crates/protocols/wayland" }
 cosplay-protocols-xdg-shell = { path = "./crates/protocols/xdg-shell" }
+# Agent
+cosplay-agent = { path = "./crates/agent" }
+cosplay-core-client = { path = "./crates/client/core" }
+cosplay-wayland-client = { path = "./crates/client/wayland" }
+cosplay-xdg-shell-client = { path = "./crates/client/xdg-shell" }
 
 anyhow = "1"
 async-channel = "2"

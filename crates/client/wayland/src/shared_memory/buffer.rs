@@ -174,7 +174,7 @@ impl ShmBuffer<Available> {
 }
 
 impl ShmBuffer<Committed> {
-    // FIXME: return commit buffer back if request error?
+    // FIXME: Return commit buffer back if request error?
     pub async fn release(mut self) -> Result<ShmBuffer<Available>, ObjectEventsError> {
         // wl_buffer interface is frozen to one event, no need to match on them.
         self.buffer_handle.event().recv().await?;

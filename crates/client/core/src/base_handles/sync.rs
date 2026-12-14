@@ -24,7 +24,7 @@ pub enum SyncError {
 
 impl SyncHandle {
     pub(crate) fn new(
-        id_retriever: Arc<ObjectIdRetriever<cosplay_agent::Client>>,
+        id_retriever: Arc<ObjectIdRetriever<cosplay_agent::agent_marker::Client>>,
         mediator_tx: MediatorTx,
         request_queue_tx: RequestQueueTx,
     ) -> Self {

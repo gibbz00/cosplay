@@ -46,8 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Initial width and height are arbitrary. Compositor sends preferred size
     // in xdg_topelevel.configure event after first "draw".
-    let dimensions = Dimensions { width: 128, height: 128 };
-    let buffer = shm_handle.create_shm_buffer(dimensions, PIXEL_FORMAT)?;
+    let buffer = shm_handle.create_shm_buffer(Dimensions { width: 128, height: 128 }, PIXEL_FORMAT)?;
 
     animate(toplevel, buffer).await
 }
@@ -64,8 +63,8 @@ async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Avail
 
         let pending_surface = surface.attach(Some(buffer))?;
 
-        // FIXME: Check if damage is required on resize.
         // Indicate that we want to overwrite everything.
+        // TODO: Check if damage is required on resize.
         pending_surface.as_ref().damage_buffer(Rectangle { x: 0, y: 0, width, height })?;
 
         let (empty_surface, committed_buffer) = pending_surface.commit()?;
@@ -88,7 +87,7 @@ async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Avail
             }
         }
 
-        // Wait for when the callback suggests that we should commit a new frame.
+        // Wait for when the compositor suggests that we should commit a new frame.
         timestamp = callback_frame.await?;
     }
 

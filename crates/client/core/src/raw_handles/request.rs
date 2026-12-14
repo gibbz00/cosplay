@@ -10,7 +10,7 @@ use crate::*;
 pub struct RequestHandle<I> {
     pub(crate) id: ObjectId<I>,
     pub(crate) resolved_version: u32,
-    pub(crate) id_retriever: Arc<ObjectIdRetriever<cosplay_agent::Client>>,
+    pub(crate) id_retriever: Arc<ObjectIdRetriever<cosplay_agent::agent_marker::Client>>,
     pub(crate) mediator_tx: MediatorTx,
     pub(crate) request_queue_tx: RequestQueueTx,
 }
