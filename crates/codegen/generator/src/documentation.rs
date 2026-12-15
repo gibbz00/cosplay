@@ -22,23 +22,29 @@ impl DocumentationItem {
 
             if let Some(first) = chars.next() {
                 let title = format!(" {}{}.", first.to_uppercase(), chars.as_str());
-                lines.push(title);
+                lines.push(escape_brackets(&title));
             };
         }
 
         if let Some(text) = &text {
             for line in text.lines() {
+                let line = escape_brackets(line.trim());
                 lines.push(format!(" {}", line.trim()));
             }
         }
 
         lines.pop_if(|last| last.trim() == "");
 
-        match outer_attribute {
+        return match outer_attribute {
             true => quote! {
                 #( #[doc = #lines] )*
             },
             false => quote! { #( #![doc = #lines] )* },
+        };
+
+        /// To prevent `cargo doc` from marking them as broken links.
+        fn escape_brackets(line: &str) -> String {
+            line.replace('[', "\\[").replace(']', "\\]")
         }
     }
 }
@@ -93,6 +99,31 @@ mod tests {
                 //!
                 //! A body.
             }
+        "};
+
+        assert_eq!(expected, actual);
+    }
+
+    #[test]
+    fn escape_bracket() {
+        let doc = DocumentationItem::quote(
+            &Description {
+                summary: Some("[1] Title".to_string()),
+                text: Some("\n\tA body with a link [0:30].\n".to_string()),
+            },
+            true,
+        );
+
+        let actual = prettyplease::unparse(&parse_quote! {
+            #doc
+            struct Foo;
+        });
+
+        let expected = indoc::indoc! {"
+            /// \\[1\\] Title.
+            ///
+            /// A body with a link \\[0:30\\].
+            struct Foo;
         "};
 
         assert_eq!(expected, actual);

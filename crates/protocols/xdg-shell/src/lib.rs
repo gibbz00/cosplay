@@ -1825,11 +1825,11 @@ pub mod xdg_toplevel {
     /// Like other properties, a set_app_id request can be sent after the
     /// xdg_toplevel has been mapped to update the property.
     ///
-    /// See the desktop-entry specification [0] for more details on
+    /// See the desktop-entry specification \[0\] for more details on
     /// application identifiers and how they relate to well-known D-Bus
     /// names and .desktop files.
     ///
-    /// [0] https://standards.freedesktop.org/desktop-entry-spec/
+    /// \[0\] https://standards.freedesktop.org/desktop-entry-spec/
     #[derive(Debug)]
     #[derive(Clone, PartialEq)]
     pub struct SetAppId {

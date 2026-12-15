@@ -1211,93 +1211,93 @@ pub mod wl_shm {
     /// extension, pre-multiplied alpha is used for pixel values.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub enum PixelFormat {
-        /// 32-bit ARGB format, [31:0] A:R:G:B 8:8:8:8 little endian.
+        /// 32-bit ARGB format, \[31:0\] A:R:G:B 8:8:8:8 little endian.
         Argb8888,
-        /// 32-bit RGB format, [31:0] x:R:G:B 8:8:8:8 little endian.
+        /// 32-bit RGB format, \[31:0\] x:R:G:B 8:8:8:8 little endian.
         Xrgb8888,
-        /// 8-bit color index format, [7:0] C.
+        /// 8-bit color index format, \[7:0\] C.
         C8,
-        /// 8-bit RGB format, [7:0] R:G:B 3:3:2.
+        /// 8-bit RGB format, \[7:0\] R:G:B 3:3:2.
         Rgb332,
-        /// 8-bit BGR format, [7:0] B:G:R 2:3:3.
+        /// 8-bit BGR format, \[7:0\] B:G:R 2:3:3.
         Bgr233,
-        /// 16-bit xRGB format, [15:0] x:R:G:B 4:4:4:4 little endian.
+        /// 16-bit xRGB format, \[15:0\] x:R:G:B 4:4:4:4 little endian.
         Xrgb4444,
-        /// 16-bit xBGR format, [15:0] x:B:G:R 4:4:4:4 little endian.
+        /// 16-bit xBGR format, \[15:0\] x:B:G:R 4:4:4:4 little endian.
         Xbgr4444,
-        /// 16-bit RGBx format, [15:0] R:G:B:x 4:4:4:4 little endian.
+        /// 16-bit RGBx format, \[15:0\] R:G:B:x 4:4:4:4 little endian.
         Rgbx4444,
-        /// 16-bit BGRx format, [15:0] B:G:R:x 4:4:4:4 little endian.
+        /// 16-bit BGRx format, \[15:0\] B:G:R:x 4:4:4:4 little endian.
         Bgrx4444,
-        /// 16-bit ARGB format, [15:0] A:R:G:B 4:4:4:4 little endian.
+        /// 16-bit ARGB format, \[15:0\] A:R:G:B 4:4:4:4 little endian.
         Argb4444,
-        /// 16-bit ABGR format, [15:0] A:B:G:R 4:4:4:4 little endian.
+        /// 16-bit ABGR format, \[15:0\] A:B:G:R 4:4:4:4 little endian.
         Abgr4444,
-        /// 16-bit RGBA format, [15:0] R:G:B:A 4:4:4:4 little endian.
+        /// 16-bit RGBA format, \[15:0\] R:G:B:A 4:4:4:4 little endian.
         Rgba4444,
-        /// 16-bit BGRA format, [15:0] B:G:R:A 4:4:4:4 little endian.
+        /// 16-bit BGRA format, \[15:0\] B:G:R:A 4:4:4:4 little endian.
         Bgra4444,
-        /// 16-bit xRGB format, [15:0] x:R:G:B 1:5:5:5 little endian.
+        /// 16-bit xRGB format, \[15:0\] x:R:G:B 1:5:5:5 little endian.
         Xrgb1555,
-        /// 16-bit xBGR 1555 format, [15:0] x:B:G:R 1:5:5:5 little endian.
+        /// 16-bit xBGR 1555 format, \[15:0\] x:B:G:R 1:5:5:5 little endian.
         Xbgr1555,
-        /// 16-bit RGBx 5551 format, [15:0] R:G:B:x 5:5:5:1 little endian.
+        /// 16-bit RGBx 5551 format, \[15:0\] R:G:B:x 5:5:5:1 little endian.
         Rgbx5551,
-        /// 16-bit BGRx 5551 format, [15:0] B:G:R:x 5:5:5:1 little endian.
+        /// 16-bit BGRx 5551 format, \[15:0\] B:G:R:x 5:5:5:1 little endian.
         Bgrx5551,
-        /// 16-bit ARGB 1555 format, [15:0] A:R:G:B 1:5:5:5 little endian.
+        /// 16-bit ARGB 1555 format, \[15:0\] A:R:G:B 1:5:5:5 little endian.
         Argb1555,
-        /// 16-bit ABGR 1555 format, [15:0] A:B:G:R 1:5:5:5 little endian.
+        /// 16-bit ABGR 1555 format, \[15:0\] A:B:G:R 1:5:5:5 little endian.
         Abgr1555,
-        /// 16-bit RGBA 5551 format, [15:0] R:G:B:A 5:5:5:1 little endian.
+        /// 16-bit RGBA 5551 format, \[15:0\] R:G:B:A 5:5:5:1 little endian.
         Rgba5551,
-        /// 16-bit BGRA 5551 format, [15:0] B:G:R:A 5:5:5:1 little endian.
+        /// 16-bit BGRA 5551 format, \[15:0\] B:G:R:A 5:5:5:1 little endian.
         Bgra5551,
-        /// 16-bit RGB 565 format, [15:0] R:G:B 5:6:5 little endian.
+        /// 16-bit RGB 565 format, \[15:0\] R:G:B 5:6:5 little endian.
         Rgb565,
-        /// 16-bit BGR 565 format, [15:0] B:G:R 5:6:5 little endian.
+        /// 16-bit BGR 565 format, \[15:0\] B:G:R 5:6:5 little endian.
         Bgr565,
-        /// 24-bit RGB format, [23:0] R:G:B little endian.
+        /// 24-bit RGB format, \[23:0\] R:G:B little endian.
         Rgb888,
-        /// 24-bit BGR format, [23:0] B:G:R little endian.
+        /// 24-bit BGR format, \[23:0\] B:G:R little endian.
         Bgr888,
-        /// 32-bit xBGR format, [31:0] x:B:G:R 8:8:8:8 little endian.
+        /// 32-bit xBGR format, \[31:0\] x:B:G:R 8:8:8:8 little endian.
         Xbgr8888,
-        /// 32-bit RGBx format, [31:0] R:G:B:x 8:8:8:8 little endian.
+        /// 32-bit RGBx format, \[31:0\] R:G:B:x 8:8:8:8 little endian.
         Rgbx8888,
-        /// 32-bit BGRx format, [31:0] B:G:R:x 8:8:8:8 little endian.
+        /// 32-bit BGRx format, \[31:0\] B:G:R:x 8:8:8:8 little endian.
         Bgrx8888,
-        /// 32-bit ABGR format, [31:0] A:B:G:R 8:8:8:8 little endian.
+        /// 32-bit ABGR format, \[31:0\] A:B:G:R 8:8:8:8 little endian.
         Abgr8888,
-        /// 32-bit RGBA format, [31:0] R:G:B:A 8:8:8:8 little endian.
+        /// 32-bit RGBA format, \[31:0\] R:G:B:A 8:8:8:8 little endian.
         Rgba8888,
-        /// 32-bit BGRA format, [31:0] B:G:R:A 8:8:8:8 little endian.
+        /// 32-bit BGRA format, \[31:0\] B:G:R:A 8:8:8:8 little endian.
         Bgra8888,
-        /// 32-bit xRGB format, [31:0] x:R:G:B 2:10:10:10 little endian.
+        /// 32-bit xRGB format, \[31:0\] x:R:G:B 2:10:10:10 little endian.
         Xrgb2101010,
-        /// 32-bit xBGR format, [31:0] x:B:G:R 2:10:10:10 little endian.
+        /// 32-bit xBGR format, \[31:0\] x:B:G:R 2:10:10:10 little endian.
         Xbgr2101010,
-        /// 32-bit RGBx format, [31:0] R:G:B:x 10:10:10:2 little endian.
+        /// 32-bit RGBx format, \[31:0\] R:G:B:x 10:10:10:2 little endian.
         Rgbx1010102,
-        /// 32-bit BGRx format, [31:0] B:G:R:x 10:10:10:2 little endian.
+        /// 32-bit BGRx format, \[31:0\] B:G:R:x 10:10:10:2 little endian.
         Bgrx1010102,
-        /// 32-bit ARGB format, [31:0] A:R:G:B 2:10:10:10 little endian.
+        /// 32-bit ARGB format, \[31:0\] A:R:G:B 2:10:10:10 little endian.
         Argb2101010,
-        /// 32-bit ABGR format, [31:0] A:B:G:R 2:10:10:10 little endian.
+        /// 32-bit ABGR format, \[31:0\] A:B:G:R 2:10:10:10 little endian.
         Abgr2101010,
-        /// 32-bit RGBA format, [31:0] R:G:B:A 10:10:10:2 little endian.
+        /// 32-bit RGBA format, \[31:0\] R:G:B:A 10:10:10:2 little endian.
         Rgba1010102,
-        /// 32-bit BGRA format, [31:0] B:G:R:A 10:10:10:2 little endian.
+        /// 32-bit BGRA format, \[31:0\] B:G:R:A 10:10:10:2 little endian.
         Bgra1010102,
-        /// Packed YCbCr format, [31:0] Cr0:Y1:Cb0:Y0 8:8:8:8 little endian.
+        /// Packed YCbCr format, \[31:0\] Cr0:Y1:Cb0:Y0 8:8:8:8 little endian.
         Yuyv,
-        /// Packed YCbCr format, [31:0] Cb0:Y1:Cr0:Y0 8:8:8:8 little endian.
+        /// Packed YCbCr format, \[31:0\] Cb0:Y1:Cr0:Y0 8:8:8:8 little endian.
         Yvyu,
-        /// Packed YCbCr format, [31:0] Y1:Cr0:Y0:Cb0 8:8:8:8 little endian.
+        /// Packed YCbCr format, \[31:0\] Y1:Cr0:Y0:Cb0 8:8:8:8 little endian.
         Uyvy,
-        /// Packed YCbCr format, [31:0] Y1:Cb0:Y0:Cr0 8:8:8:8 little endian.
+        /// Packed YCbCr format, \[31:0\] Y1:Cb0:Y0:Cr0 8:8:8:8 little endian.
         Vyuy,
-        /// Packed AYCbCr format, [31:0] A:Y:Cb:Cr 8:8:8:8 little endian.
+        /// Packed AYCbCr format, \[31:0\] A:Y:Cb:Cr 8:8:8:8 little endian.
         Ayuv,
         /// 2 plane YCbCr Cr:Cb format, 2x2 subsampled Cr:Cb plane.
         Nv12,
@@ -1327,57 +1327,57 @@ pub mod wl_shm {
         Yuv444,
         /// 3 plane YCbCr format, non-subsampled Cr (1) and Cb (2) planes.
         Yvu444,
-        /// [7:0] R.
+        /// \[7:0\] R.
         R8,
-        /// [15:0] R little endian.
+        /// \[15:0\] R little endian.
         R16,
-        /// [15:0] R:G 8:8 little endian.
+        /// \[15:0\] R:G 8:8 little endian.
         Rg88,
-        /// [15:0] G:R 8:8 little endian.
+        /// \[15:0\] G:R 8:8 little endian.
         Gr88,
-        /// [31:0] R:G 16:16 little endian.
+        /// \[31:0\] R:G 16:16 little endian.
         Rg1616,
-        /// [31:0] G:R 16:16 little endian.
+        /// \[31:0\] G:R 16:16 little endian.
         Gr1616,
-        /// [63:0] x:R:G:B 16:16:16:16 little endian.
+        /// \[63:0\] x:R:G:B 16:16:16:16 little endian.
         Xrgb16161616f,
-        /// [63:0] x:B:G:R 16:16:16:16 little endian.
+        /// \[63:0\] x:B:G:R 16:16:16:16 little endian.
         Xbgr16161616f,
-        /// [63:0] A:R:G:B 16:16:16:16 little endian.
+        /// \[63:0\] A:R:G:B 16:16:16:16 little endian.
         Argb16161616f,
-        /// [63:0] A:B:G:R 16:16:16:16 little endian.
+        /// \[63:0\] A:B:G:R 16:16:16:16 little endian.
         Abgr16161616f,
-        /// [31:0] X:Y:Cb:Cr 8:8:8:8 little endian.
+        /// \[31:0\] X:Y:Cb:Cr 8:8:8:8 little endian.
         Xyuv8888,
-        /// [23:0] Cr:Cb:Y 8:8:8 little endian.
+        /// \[23:0\] Cr:Cb:Y 8:8:8 little endian.
         Vuy888,
         /// Y followed by U then V, 10:10:10. Non-linear modifier only.
         Vuy101010,
-        /// [63:0] Cr0:0:Y1:0:Cb0:0:Y0:0 10:6:10:6:10:6:10:6 little endian per 2 Y pixels.
+        /// \[63:0\] Cr0:0:Y1:0:Cb0:0:Y0:0 10:6:10:6:10:6:10:6 little endian per 2 Y pixels.
         Y210,
-        /// [63:0] Cr0:0:Y1:0:Cb0:0:Y0:0 12:4:12:4:12:4:12:4 little endian per 2 Y pixels.
+        /// \[63:0\] Cr0:0:Y1:0:Cb0:0:Y0:0 12:4:12:4:12:4:12:4 little endian per 2 Y pixels.
         Y212,
-        /// [63:0] Cr0:Y1:Cb0:Y0 16:16:16:16 little endian per 2 Y pixels.
+        /// \[63:0\] Cr0:Y1:Cb0:Y0 16:16:16:16 little endian per 2 Y pixels.
         Y216,
-        /// [31:0] A:Cr:Y:Cb 2:10:10:10 little endian.
+        /// \[31:0\] A:Cr:Y:Cb 2:10:10:10 little endian.
         Y410,
-        /// [63:0] A:0:Cr:0:Y:0:Cb:0 12:4:12:4:12:4:12:4 little endian.
+        /// \[63:0\] A:0:Cr:0:Y:0:Cb:0 12:4:12:4:12:4:12:4 little endian.
         Y412,
-        /// [63:0] A:Cr:Y:Cb 16:16:16:16 little endian.
+        /// \[63:0\] A:Cr:Y:Cb 16:16:16:16 little endian.
         Y416,
-        /// [31:0] X:Cr:Y:Cb 2:10:10:10 little endian.
+        /// \[31:0\] X:Cr:Y:Cb 2:10:10:10 little endian.
         Xvyu2101010,
-        /// [63:0] X:0:Cr:0:Y:0:Cb:0 12:4:12:4:12:4:12:4 little endian.
+        /// \[63:0\] X:0:Cr:0:Y:0:Cb:0 12:4:12:4:12:4:12:4 little endian.
         Xvyu1216161616,
-        /// [63:0] X:Cr:Y:Cb 16:16:16:16 little endian.
+        /// \[63:0\] X:Cr:Y:Cb 16:16:16:16 little endian.
         Xvyu16161616,
-        /// [63:0]   A3:A2:Y3:0:Cr0:0:Y2:0:A1:A0:Y1:0:Cb0:0:Y0:0  1:1:8:2:8:2:8:2:1:1:8:2:8:2:8:2 little endian.
+        /// \[63:0\]   A3:A2:Y3:0:Cr0:0:Y2:0:A1:A0:Y1:0:Cb0:0:Y0:0  1:1:8:2:8:2:8:2:1:1:8:2:8:2:8:2 little endian.
         Y0l0,
-        /// [63:0]   X3:X2:Y3:0:Cr0:0:Y2:0:X1:X0:Y1:0:Cb0:0:Y0:0  1:1:8:2:8:2:8:2:1:1:8:2:8:2:8:2 little endian.
+        /// \[63:0\]   X3:X2:Y3:0:Cr0:0:Y2:0:X1:X0:Y1:0:Cb0:0:Y0:0  1:1:8:2:8:2:8:2:1:1:8:2:8:2:8:2 little endian.
         X0l0,
-        /// [63:0]   A3:A2:Y3:Cr0:Y2:A1:A0:Y1:Cb0:Y0  1:1:10:10:10:1:1:10:10:10 little endian.
+        /// \[63:0\]   A3:A2:Y3:Cr0:Y2:A1:A0:Y1:Cb0:Y0  1:1:10:10:10:1:1:10:10:10 little endian.
         Y0l2,
-        /// [63:0]   X3:X2:Y3:Cr0:Y2:X1:X0:Y1:Cb0:Y0  1:1:10:10:10:1:1:10:10:10 little endian.
+        /// \[63:0\]   X3:X2:Y3:Cr0:Y2:X1:X0:Y1:Cb0:Y0  1:1:10:10:10:1:1:10:10:10 little endian.
         X0l2,
         Yuv4208bit,
         Yuv42010bit,
@@ -1401,67 +1401,67 @@ pub mod wl_shm {
         P012,
         /// 2x2 subsampled Cr:Cb plane 16 bits per channel.
         P016,
-        /// [63:0] A:x:B:x:G:x:R:x 10:6:10:6:10:6:10:6 little endian.
+        /// \[63:0\] A:x:B:x:G:x:R:x 10:6:10:6:10:6:10:6 little endian.
         Axbxgxrx106106106106,
         /// 2x2 subsampled Cr:Cb plane.
         Nv15,
         Q410,
         Q401,
-        /// [63:0] x:R:G:B 16:16:16:16 little endian.
+        /// \[63:0\] x:R:G:B 16:16:16:16 little endian.
         Xrgb16161616,
-        /// [63:0] x:B:G:R 16:16:16:16 little endian.
+        /// \[63:0\] x:B:G:R 16:16:16:16 little endian.
         Xbgr16161616,
-        /// [63:0] A:R:G:B 16:16:16:16 little endian.
+        /// \[63:0\] A:R:G:B 16:16:16:16 little endian.
         Argb16161616,
-        /// [63:0] A:B:G:R 16:16:16:16 little endian.
+        /// \[63:0\] A:B:G:R 16:16:16:16 little endian.
         Abgr16161616,
-        /// [7:0] C0:C1:C2:C3:C4:C5:C6:C7 1:1:1:1:1:1:1:1 eight pixels/byte.
+        /// \[7:0\] C0:C1:C2:C3:C4:C5:C6:C7 1:1:1:1:1:1:1:1 eight pixels/byte.
         C1,
-        /// [7:0] C0:C1:C2:C3 2:2:2:2 four pixels/byte.
+        /// \[7:0\] C0:C1:C2:C3 2:2:2:2 four pixels/byte.
         C2,
-        /// [7:0] C0:C1 4:4 two pixels/byte.
+        /// \[7:0\] C0:C1 4:4 two pixels/byte.
         C4,
-        /// [7:0] D0:D1:D2:D3:D4:D5:D6:D7 1:1:1:1:1:1:1:1 eight pixels/byte.
+        /// \[7:0\] D0:D1:D2:D3:D4:D5:D6:D7 1:1:1:1:1:1:1:1 eight pixels/byte.
         D1,
-        /// [7:0] D0:D1:D2:D3 2:2:2:2 four pixels/byte.
+        /// \[7:0\] D0:D1:D2:D3 2:2:2:2 four pixels/byte.
         D2,
-        /// [7:0] D0:D1 4:4 two pixels/byte.
+        /// \[7:0\] D0:D1 4:4 two pixels/byte.
         D4,
-        /// [7:0] D.
+        /// \[7:0\] D.
         D8,
-        /// [7:0] R0:R1:R2:R3:R4:R5:R6:R7 1:1:1:1:1:1:1:1 eight pixels/byte.
+        /// \[7:0\] R0:R1:R2:R3:R4:R5:R6:R7 1:1:1:1:1:1:1:1 eight pixels/byte.
         R1,
-        /// [7:0] R0:R1:R2:R3 2:2:2:2 four pixels/byte.
+        /// \[7:0\] R0:R1:R2:R3 2:2:2:2 four pixels/byte.
         R2,
-        /// [7:0] R0:R1 4:4 two pixels/byte.
+        /// \[7:0\] R0:R1 4:4 two pixels/byte.
         R4,
-        /// [15:0] x:R 6:10 little endian.
+        /// \[15:0\] x:R 6:10 little endian.
         R10,
-        /// [15:0] x:R 4:12 little endian.
+        /// \[15:0\] x:R 4:12 little endian.
         R12,
-        /// [31:0] A:Cr:Cb:Y 8:8:8:8 little endian.
+        /// \[31:0\] A:Cr:Cb:Y 8:8:8:8 little endian.
         Avuy8888,
-        /// [31:0] X:Cr:Cb:Y 8:8:8:8 little endian.
+        /// \[31:0\] X:Cr:Cb:Y 8:8:8:8 little endian.
         Xvuy8888,
         /// 2x2 subsampled Cr:Cb plane 10 bits per channel packed.
         P030,
-        /// [47:0] R:G:B 16:16:16 little endian.
+        /// \[47:0\] R:G:B 16:16:16 little endian.
         Rgb161616,
-        /// [47:0] B:G:R 16:16:16 little endian.
+        /// \[47:0\] B:G:R 16:16:16 little endian.
         Bgr161616,
-        /// [15:0] R 16 little endian.
+        /// \[15:0\] R 16 little endian.
         R16f,
-        /// [31:0] G:R 16:16 little endian.
+        /// \[31:0\] G:R 16:16 little endian.
         Gr1616f,
-        /// [47:0] B:G:R 16:16:16 little endian.
+        /// \[47:0\] B:G:R 16:16:16 little endian.
         Bgr161616f,
-        /// [31:0] R 32 little endian.
+        /// \[31:0\] R 32 little endian.
         R32f,
-        /// [63:0] G:R 32:32 little endian.
+        /// \[63:0\] G:R 32:32 little endian.
         Gr3232f,
-        /// [95:0] B:G:R 32:32:32 little endian.
+        /// \[95:0\] B:G:R 32:32:32 little endian.
         Bgr323232f,
-        /// [127:0] A:B:G:R 32:32:32:32 little endian.
+        /// \[127:0\] A:B:G:R 32:32:32:32 little endian.
         Abgr32323232f,
         /// 2x1 subsampled Cr:Cb plane.
         Nv20,
@@ -1485,14 +1485,14 @@ pub mod wl_shm {
         S216,
         /// Non-subsampled Cb (1) and Cr (2) planes 16 bits per channel.
         S416,
-        /// [31:0] x:Cr:Cb:Y 2:10:10:10 little endian.
+        /// \[31:0\] x:Cr:Cb:Y 2:10:10:10 little endian.
         Xvuy2101010,
         /// 2x1 subsampled Cr:Cb plane 10 bits per channel packed.
         P230,
         T430,
         /// 8-bit Y-only.
         Y8,
-        /// [31:0] x:Y2:Y1:Y0 2:10:10:10 little endian.
+        /// \[31:0\] x:Y2:Y1:Y0 2:10:10:10 little endian.
         Xyyy2101010,
         /// Fallback variant for undocumented entry values.
         ///
