@@ -1,5 +1,5 @@
 [package]
-name = "cosplay-core-client"
+name = "cosplay-client-core"
 
 edition.workspace = true
 version.workspace = true

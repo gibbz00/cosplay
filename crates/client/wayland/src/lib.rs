@@ -1,6 +1,6 @@
 //! # `cosplay-wayland-client`
 //!
-//! Provides [`cosplay_core_client::ObjectHandle`] wrappers for encapsulating the behaviour
+//! Provides [`cosplay_client_core::ObjectHandle`] wrappers for encapsulating the behaviour
 //! described in the core Wayland protocol.
 
 pub mod shared_memory;

@@ -42,7 +42,7 @@ impl ClientSetup {
     /// ```rust,no_run
     /// # async fn ex() -> Result<(), Box<dyn std::error::Error>> {
     /// let (request_queue, event_mediator, mut registry_handle, sync_handle) =
-    ///     cosplay_core_client::ClientSetup::setup(None).await?;
+    ///     cosplay_client_core::ClientSetup::setup(None).await?;
     ///
     /// tokio::spawn(request_queue.run());
     /// tokio::spawn(event_mediator.run());

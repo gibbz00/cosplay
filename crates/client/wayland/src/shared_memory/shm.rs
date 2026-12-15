@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_core_client::*;
+use cosplay_client_core::*;
 use cosplay_protocols_wayland::wl_shm::{self, PixelFormat, WlShm};
 
 use crate::*;
@@ -98,7 +98,7 @@ impl ShmHandle {
     /// indefinitely.
     ///
     /// ```
-    /// use cosplay_core_client::{RegistryHandle, SyncHandle};
+    /// use cosplay_client_core::{RegistryHandle, SyncHandle};
     /// use cosplay_wayland_client::shared_memory::ShmHandle;
     /// use cosplay_agent::geometry::Dimensions;
     /// use cosplay_protocols_wayland::wl_shm::PixelFormat;

@@ -1,5 +1,5 @@
 use cosplay_codec::{Interface, ObjectId};
-use cosplay_core_client::*;
+use cosplay_client_core::*;
 use cosplay_protocols_wayland::wl_seat::{Capability, WlSeat, WlSeatEvent};
 
 use crate::*;
@@ -56,8 +56,8 @@ impl SeatHandle {
     /// ```rust,no_run
     /// # use cosplay_wayland_client::seat::SeatHandle;
     /// async fn create_pointer(
-    ///     registry_handle: &mut cosplay_core_client::RegistryHandle,
-    ///     sync_handle: &cosplay_core_client::SyncHandle,
+    ///     registry_handle: &mut cosplay_client_core::RegistryHandle,
+    ///     sync_handle: &cosplay_client_core::SyncHandle,
     /// ) {
     ///     let mut seat = registry_handle
     ///         .bind::<SeatHandle>()

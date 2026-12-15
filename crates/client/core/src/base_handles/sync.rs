@@ -51,7 +51,7 @@ impl SyncHandle {
     /// then waiting for a [`cosplay_protocols_wayland::wl_callback::Done`].
     ///
     /// ```rust,no_run
-    /// # async fn example(sync_handle: &cosplay_core_client::SyncHandle) {
+    /// # async fn example(sync_handle: &cosplay_client_core::SyncHandle) {
     /// sync_handle
     ///     .sync()
     ///     .await

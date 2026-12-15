@@ -2,7 +2,7 @@ use std::{collections::HashSet, hash::Hash};
 
 use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::Enumeration;
-use cosplay_core_client::{ObjectEventsError, RequestError, ScopedObjectHandle};
+use cosplay_client_core::{ObjectEventsError, RequestError, ScopedObjectHandle};
 use cosplay_protocols_xdg_shell::{
     xdg_surface::{self, XdgSurface, XdgSurfaceEvent},
     xdg_toplevel::{self, XdgToplevel, XdgToplevelEvent},
@@ -332,7 +332,7 @@ fn parse_enum_array<T: Eq + Hash + Enumeration<u32>>(bytes: Vec<u8>) -> HashSet<
 
 #[cfg(test)]
 mod tests {
-    use cosplay_core_client::TestDriver;
+    use cosplay_client_core::TestDriver;
     use cosplay_protocols_wayland::wl_surface;
     use cosplay_protocols_xdg_shell::{
         xdg_surface::GetToplevel,

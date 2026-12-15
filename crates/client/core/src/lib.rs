@@ -1,4 +1,4 @@
-//! # `cosplay-core-client`
+//! # `cosplay-client-core`
 
 mod setup;
 pub use setup::{ClientSetup, ClientSetupError};

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use cosplay_agent::geometry::Dimensions;
 use cosplay_codec::ObjectId;
-use cosplay_core_client::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
+use cosplay_client_core::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
 use cosplay_protocols_wayland::{
     wl_buffer::{self, WlBuffer},
     wl_shm::PixelFormat,
@@ -238,7 +238,7 @@ pub enum BufferResizeError {
 mod tests {
     use std::num::NonZeroUsize;
 
-    use cosplay_core_client::TestDriver;
+    use cosplay_client_core::TestDriver;
     use cosplay_protocols_wayland::{
         wl_buffer,
         wl_shm::PixelFormat,

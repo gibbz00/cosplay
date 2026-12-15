@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use cosplay_core_client::*;
+use cosplay_client_core::*;
 use cosplay_protocols_xdg_shell::xdg_wm_base::{Ping, Pong, XdgWmBase, XdgWmBaseEvent};
 use cosplay_wayland_client::compositor::{CompositorHandle, Empty};
 
@@ -16,7 +16,7 @@ use crate::*;
 /// # Example
 /// ```rust,no_run
 /// # use cosplay_xdg_shell_client::XdgWmBaseGlobal;
-/// async fn create_wm_base(registry_handle: &mut cosplay_core_client::RegistryHandle) {
+/// async fn create_wm_base(registry_handle: &mut cosplay_client_core::RegistryHandle) {
 ///     let (wm_base_handle, ping_pong_task) = registry_handle
 ///         .bind::<XdgWmBaseGlobal>()
 ///         .expect("Failed to bind xdg_wm_base global.")

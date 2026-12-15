@@ -1,4 +1,4 @@
-use cosplay_core_client::*;
+use cosplay_client_core::*;
 use cosplay_protocols_wayland::wl_compositor::{self, WlCompositor};
 
 use crate::*;
