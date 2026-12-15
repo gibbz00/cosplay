@@ -1,4 +1,7 @@
-//! # `cosplay-ancillary` - Ancillary data trait primitives complementing `AsyncRead` and `AsyncWrite`.
+//! # `cosplay-ancillary`
+//!
+//! Ancillary data trait primitives complementing `AsyncRead` and `AsyncWrite` implementations
+//! capable of passing file descriptors.
 
 use std::{os::fd::OwnedFd, sync::Arc};
 
