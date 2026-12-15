@@ -1,4 +1,6 @@
-//! # `cosplay-generator` - Generate `cosplay-codec` trait implementations from XML protocol definitions.
+//! # `cosplay-generator`
+//!
+//! Generates `cosplay-codec` trait implementations from XML protocol definitions.
 //!
 //! ## Features
 //!

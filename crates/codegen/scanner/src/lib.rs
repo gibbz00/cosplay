@@ -2,15 +2,15 @@
 //! specifications.
 //!
 //! Each build script would normally need to manually pull in and hook together a config
-//! deserializer (i.e. `toml`), `cosplay-xml`, and finally `cosplay-generator`. `cosplay-scanner`
-//! wraps all of this in [`run()`].
+//! deserializer (i.e. `toml`), [`cosplay_xml`], and finally [`cosplay_generator`].
+//! `cosplay-scanner` wraps all of this in [`run()`].
 //!
 //! Note that some may alternatively prefer to manually invoke the pre-compiled cosplay-scanner-bin
 //! CLI. This avoid the need to pull in this library's entire the dependency tree.
 //!
 //! ## Example
 //!
-//! ### `build.rs`
+//! In a `build.rs`:
 //!
 //! ```rust,no_run
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,9 +30,9 @@
 //! }
 //! ```
 //!
-//! ### `lib.rs`
+//! Then add the following to source file (e.g. lib.rs) within the crate.
 //!
-//! ```rust,compile_fail
+//! ```rust,ignore
 //! include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 //! ```
 

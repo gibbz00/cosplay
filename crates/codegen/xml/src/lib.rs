@@ -3,6 +3,18 @@
 //! Intended to be usable by different implementations of wayland protocol code generators, with
 //! [`Protocol::from_xml`] being the starting point.
 //!
+//! ## Example
+//!
+//! ```rust,no_run
+//! let xml = std::fs::read_to_string("wayland.xml").unwrap();
+//!
+//! let protocol = cosplay_xml::Protocol::from_xml(&xml).expect("Failed to deserialize XML.");
+//!
+//! for interface in protocol.interfaces {
+//!     println!("{}", interface.name);
+//! }
+//! ```
+//!
 //! ### Correctness
 //!
 //! The deserializer conforms to most conventions described <https://wayland.freedesktop.org/docs/book/Message_XML.html>.
