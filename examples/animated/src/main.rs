@@ -6,7 +6,7 @@ use cosplay_client_wayland::{
     compositor::{CompositorHandle, Empty},
     shared_memory::{Available, ShmBuffer, ShmHandle},
 };
-use cosplay_xdg_shell_client::{ToplevelHandle, ToplevelState, XdgWmBaseGlobal};
+use cosplay_client_xdg_shell::{ToplevelHandle, ToplevelState, XdgWmBaseGlobal};
 
 const PIXEL_FORMAT: PixelFormat = PixelFormat::Argb8888;
 const PIXEL_DENSITY: usize = const {

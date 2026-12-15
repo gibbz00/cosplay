@@ -9,8 +9,8 @@ dependencies = [
  "cosplay-agent",
  "cosplay-client-core",
  "cosplay-client-wayland",
+ "cosplay-client-xdg-shell",
  "cosplay-protocols-wayland",
- "cosplay-xdg-shell-client",
  "palette",
  "tokio",
  "tracing",
@@ -175,6 +175,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosplay-client-xdg-shell"
+version = "0.1.0"
+dependencies = [
+ "cosplay-agent",
+ "cosplay-client-core",
+ "cosplay-client-wayland",
+ "cosplay-codec",
+ "cosplay-protocols-wayland",
+ "cosplay-protocols-xdg-shell",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "cosplay-codec"
 version = "0.1.0"
 dependencies = [
@@ -253,21 +268,6 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cosplay-scanner",
-]
-
-[[package]]
-name = "cosplay-xdg-shell-client"
-version = "0.1.0"
-dependencies = [
- "cosplay-agent",
- "cosplay-client-core",
- "cosplay-client-wayland",
- "cosplay-codec",
- "cosplay-protocols-wayland",
- "cosplay-protocols-xdg-shell",
- "thiserror",
- "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -358,8 +358,8 @@ dependencies = [
  "cosplay-agent",
  "cosplay-client-core",
  "cosplay-client-wayland",
+ "cosplay-client-xdg-shell",
  "cosplay-protocols-wayland",
- "cosplay-xdg-shell-client",
  "tokio",
  "tracing",
  "tracing-subscriber",

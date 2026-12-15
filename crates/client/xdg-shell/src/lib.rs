@@ -1,4 +1,4 @@
-//! # `cosplay-xdg-shell-client` - Client handle wrappers for working with `cosplay-protocols-xdg-shell`.
+//! # `cosplay-client-xdg-shell` - Client handle wrappers for working with `cosplay-protocols-xdg-shell`.
 
 mod wm_base;
 pub use wm_base::{WmBaseHandle, WmHandlePingPong, XdgWmBaseGlobal};

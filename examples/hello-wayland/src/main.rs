@@ -6,7 +6,7 @@ use cosplay_protocols_wayland::{
     wl_shm::PixelFormat,
 };
 use cosplay_client_wayland::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
-use cosplay_xdg_shell_client::{ToplevelState, XdgWmBaseGlobal};
+use cosplay_client_xdg_shell::{ToplevelState, XdgWmBaseGlobal};
 
 mod cat;
 use cat::CatImage;

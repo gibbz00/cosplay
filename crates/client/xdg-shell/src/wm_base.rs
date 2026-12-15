@@ -15,7 +15,7 @@ use crate::*;
 ///
 /// # Example
 /// ```rust,no_run
-/// # use cosplay_xdg_shell_client::XdgWmBaseGlobal;
+/// # use cosplay_client_xdg_shell::XdgWmBaseGlobal;
 /// async fn create_wm_base(registry_handle: &mut cosplay_client_core::RegistryHandle) {
 ///     let (wm_base_handle, ping_pong_task) = registry_handle
 ///         .bind::<XdgWmBaseGlobal>()

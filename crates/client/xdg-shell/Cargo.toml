@@ -1,5 +1,5 @@
 [package]
-name = "cosplay-xdg-shell-client"
+name = "cosplay-client-xdg-shell"
 
 edition.workspace = true
 version.workspace = true

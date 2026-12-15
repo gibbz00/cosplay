@@ -9,7 +9,7 @@ cosplay-agent.workspace = true
 cosplay-client-core.workspace = true
 cosplay-protocols-wayland.workspace = true
 cosplay-client-wayland.workspace = true
-cosplay-xdg-shell-client.workspace = true
+cosplay-client-xdg-shell.workspace = true
 
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tracing.workspace = true
