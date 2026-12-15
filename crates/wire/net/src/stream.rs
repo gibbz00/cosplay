@@ -15,8 +15,9 @@ use crate::*;
 /// A Unix socket stream with support for passing file descriptors via `SCM_RIGHTS` ancillary
 /// messages.
 ///
-/// Implements [`AsyncRead`] and [`AsyncWrite`], with vectored write support, in addition to
-/// [`AncillaryBuffer`].
+/// Split components implement [`AsyncRead`](tokio::io::AsyncRead) and
+/// [`AsyncWrite`](tokio::io::AsyncWrite), with vectored write support, in
+/// addition to the `cosplay_ancillary` traits.
 ///
 /// Generic parameter S denotes the stack allocated ancillary buffer size.
 /// Normally set to `cmsg_space!(fd_limit * size_of(fd))`.
@@ -24,8 +25,8 @@ use crate::*;
 /// # Error Handling
 ///
 /// If a message carries more descriptors than fit, sends fail with
-/// [`InvalidInput`](io::ErrorKind::InvalidInput) and reads fail with
-/// [`QuotaExceeded`](io::ErrorKind::QuotaExceeded) (the kernel has already
+/// [`InvalidInput`](std::io::ErrorKind::InvalidInput) and reads fail with
+/// [`QuotaExceeded`](std::io::ErrorKind::QuotaExceeded) (the kernel has already
 /// closed the descriptors that did not fit, so the stream is desynchronized).
 pub struct UnixStream<const S: usize> {
     socket: UnixStreamSocket,
@@ -102,6 +103,18 @@ impl<const S: usize> tokio::io::AsyncWrite for UnixStream<S> {
 
     fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         self.socket.shutdown_write().into()
+    }
+}
+
+impl<const S: usize> cosplay_ancillary::AncillaryReadBuffer for UnixStream<S> {
+    fn get_descriptors(&mut self) -> impl IntoIterator<Item = OwnedFd> {
+        std::mem::take(&mut self.inbound_fds)
+    }
+}
+
+impl<const S: usize> cosplay_ancillary::AncillaryWriteBuffer for UnixStream<S> {
+    fn set_descriptors(&mut self, fds: impl IntoIterator<Item = Arc<OwnedFd>>) {
+        self.outbound_fds = fds.into_iter().collect()
     }
 }
 

@@ -1,17 +1,17 @@
 use std::{collections::HashSet, hash::Hash};
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_codec::Enumeration;
 use cosplay_client_core::{ObjectEventsError, RequestError, ScopedObjectHandle};
-use cosplay_protocols_xdg_shell::{
-    xdg_surface::{self, XdgSurface, XdgSurfaceEvent},
-    xdg_toplevel::{self, XdgToplevel, XdgToplevelEvent},
-    xdg_wm_base::GetXdgSurface,
-};
 use cosplay_client_wayland::{
     compositor::{CompositorHandle, Empty, Pending, SurfaceHandle},
     seat::SeatHandle,
     shared_memory::{Available, Committed, ShmBuffer},
+};
+use cosplay_codec::Enumeration;
+use cosplay_protocols_xdg_shell::{
+    xdg_surface::{self, XdgSurface, XdgSurfaceEvent},
+    xdg_toplevel::{self, XdgToplevel, XdgToplevelEvent},
+    xdg_wm_base::GetXdgSurface,
 };
 
 use crate::*;
@@ -184,7 +184,7 @@ impl<S> ToplevelHandle<S> {
         self.toplevel.request().enqueue(xdg_toplevel::SetTitle { title: title.into() })
     }
 
-    /// Set the application id for this top level window. Forwards [`xdg_toplevel::AppId`].
+    /// Set the application id for this top level window. Forwards [`xdg_toplevel::SetAppId`].
     pub fn set_app_id(&self, app_id: impl Into<String>) -> Result<(), RequestError> {
         self.toplevel.request().enqueue(xdg_toplevel::SetAppId { app_id: app_id.into() })
     }

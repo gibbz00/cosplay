@@ -7,7 +7,7 @@ use crate::*;
 #[allow(missing_docs)]
 pub struct Enum {
     /// The name must be unique within all enumerations in the containing interface. The name is
-    /// then used as the namespace for all the contained [`Entry`] elements.
+    /// then used as the namespace for all the contained [`EnumEntry`] elements.
     #[serde(rename = "@name")]
     pub name: CnameSuffix,
     #[serde(rename = "@bitfield", default)]

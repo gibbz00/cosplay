@@ -5,6 +5,7 @@ prelude = """
 
 #![allow(missing_docs)]
 #![allow(clippy::doc_lazy_continuation)]
+#![allow(rustdoc::bare_urls)]
 """
 
 [external_interfaces]

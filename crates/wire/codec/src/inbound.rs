@@ -30,7 +30,7 @@ pub trait Inbound<D: Direction> {
     fn from_opaque(message: OpaqueMessage) -> Result<Self::Enum, IntoInboundError>;
 }
 
-/// Returned from [`Events::from_opaque`]
+/// Returned from [`Inbound::from_opaque`]
 #[derive(Debug, thiserror::Error)]
 #[allow(missing_docs)]
 pub enum IntoInboundError {

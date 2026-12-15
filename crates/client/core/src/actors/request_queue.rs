@@ -6,7 +6,7 @@ pub(crate) type RequestQueueRx = tokio::sync::mpsc::UnboundedReceiver<OpaqueMess
 
 /// Actor responsible for forwarding outbound requests.
 ///
-/// The queue is set up by calling [`ClientSetup::setup`], but won't process
+/// The queue is set up by calling [`ClientSetup::setup`](crate::ClientSetup::setup), but won't process
 /// anything until [`RequestQueue::run`] is called.
 pub struct RequestQueue {
     writer: WaylandMessageSink<WaylandUnixStreamWriteHalf>,

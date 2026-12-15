@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use cosplay_client_core::*;
-use cosplay_protocols_xdg_shell::xdg_wm_base::{Ping, Pong, XdgWmBase, XdgWmBaseEvent};
 use cosplay_client_wayland::compositor::{CompositorHandle, Empty};
+use cosplay_protocols_xdg_shell::xdg_wm_base::{Ping, Pong, XdgWmBase, XdgWmBaseEvent};
 
 use crate::*;
 
@@ -65,7 +65,7 @@ pub struct WmBaseHandle {
 }
 
 impl WmBaseHandle {
-    /// Create a new [`Toplevel`] instance.
+    /// Create a new [`ToplevelHandle`] instance.
     ///
     /// This takes care of all the intermediary surface the setup intricates.
     pub async fn create_toplevel(&self, compositor: &CompositorHandle) -> Result<ToplevelHandle<Empty>, ToplevelCreateError> {

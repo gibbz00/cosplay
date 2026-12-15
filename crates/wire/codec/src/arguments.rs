@@ -38,7 +38,7 @@ pub trait ParseArgument: Sized {
     fn parse(bag: &mut ArgumentBag) -> Result<Self, ArgumentDecodeError>;
 }
 
-/// Returned from [`ParseArgument::parse`]
+/// Returned from [`ParseArgument::parse`].
 #[derive(Debug, thiserror::Error)]
 #[allow(missing_docs)]
 pub enum ArgumentDecodeError {

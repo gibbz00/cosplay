@@ -37,8 +37,8 @@ impl<E, R> From<E> for EnumArg<E, R> {
     }
 }
 
-/// Bridge for enabling blanket implementations to the sealed [`MarshalArgument`] and
-/// [`ParseArgument`] traits for enums wrapped in [`EnumArg`].
+/// Bridge for enabling blanket implementations to the sealed [`MarshalArgument`](crate::MarshalArgument) and
+/// [`ParseArgument`](crate::ParseArgument) traits for enums wrapped in [`EnumArg`].
 #[allow(private_bounds)]
 pub trait Enumeration<R: EnumRepr> {
     #[allow(missing_docs)]

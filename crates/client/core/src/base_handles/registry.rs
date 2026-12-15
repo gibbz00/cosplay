@@ -25,6 +25,7 @@ pub struct RegistryHandle {
 
 /// Returned from [`RegistryHandle::bind_raw`] and [`RegistryHandle::bind`].
 #[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
 pub enum BindError {
     #[error("Global not present in registry.")]
     NotRegistered,

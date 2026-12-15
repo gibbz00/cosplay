@@ -94,7 +94,7 @@ impl ShmHandle {
     /// First thing `create_shm_buffer()` does is to check if the requested pixel format exists
     /// in the internal set of supported formats. This set is in turn only populated by calling
     /// [`Self::sync_supported_formats`]. As such, the user is expected to have synced the supported
-    /// formats at startup, or risk receiving [`CreateBufferError::UnsupportedPixelFormat`]
+    /// formats at startup, or risk receiving [`CreateShmBufferError::UnsupportedPixelFormat`]
     /// indefinitely.
     ///
     /// ```

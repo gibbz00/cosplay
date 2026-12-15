@@ -1,6 +1,6 @@
 use cosplay_agent::geometry::Rectangle;
-use cosplay_codec::ObjectId;
 use cosplay_client_core::*;
+use cosplay_codec::ObjectId;
 use cosplay_protocols_wayland::wl_surface::{self, WlSurface};
 
 use crate::*;
@@ -68,7 +68,7 @@ impl SurfaceHandle<Empty> {
     ///
     /// Mostly used as way to trigger a surface initialization procedure (say for an `xdg_surface`).
     ///
-    /// See [`SurfaceHandle:<Pending>::commit`] for the more common commit use-case.
+    /// See [`SurfaceHandle::<Pending>::commit`] for the more common commit use-case.
     pub fn commit(&self) -> Result<(), RequestError> {
         self.inner.request().enqueue(wl_surface::Commit)
     }
