@@ -1,12 +1,12 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
 use cosplay_agent::geometry::Dimensions;
+use cosplay_client_wayland::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
+use cosplay_client_xdg_shell::{ToplevelState, XdgWmBaseGlobal};
 use cosplay_protocols_wayland::{
     wl_pointer::{Button, ButtonState, WlPointerEvent},
     wl_shm::PixelFormat,
 };
-use cosplay_client_wayland::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
-use cosplay_client_xdg_shell::{ToplevelState, XdgWmBaseGlobal};
 
 mod cat;
 use cat::CatImage;
@@ -15,7 +15,7 @@ use cat::CatImage;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
-    let (request_queue, event_mediator, mut registry_handle, sync_handle) = cosplay_client_core::ClientSetup::setup(None).await?;
+    let (request_queue, event_mediator, mut registry_handle, sync_handle) = cosplay_client_core::setup(None).await?;
 
     tokio::spawn(request_queue.run());
     tokio::spawn(event_mediator.run());

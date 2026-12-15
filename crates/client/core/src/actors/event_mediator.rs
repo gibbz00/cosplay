@@ -18,7 +18,7 @@ pub type MediatorRx = tokio::sync::mpsc::UnboundedReceiver<MediatorMessage>;
 /// Actor responsible for reading inbound events, and then forward them to the
 /// corresponding object handles.
 ///
-/// The medaitor is set up by calling [`ClientSetup::setup`], but won't process
+/// The medaitor is set up by calling [`setup`], but won't process
 /// anything until [`EventMediator::run`] is called.
 pub struct EventMediator {
     reader: WaylandMessageStream<WaylandUnixStreamReadHalf>,

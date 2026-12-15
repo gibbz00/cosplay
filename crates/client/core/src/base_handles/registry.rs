@@ -14,7 +14,7 @@ pub trait GlobalHandle {
     fn from_raw(handle: ObjectHandle<Self::Interface>) -> Self;
 }
 
-/// Encapsulation of `wl_registry` returned from [`ClientSetup::setup`].
+/// Encapsulation of `wl_registry` returned from [`setup`].
 ///
 /// Keeps track of all globals advertised through [`wl_registry::Global`] and
 /// [`wl_registry::GlobalRemove`].

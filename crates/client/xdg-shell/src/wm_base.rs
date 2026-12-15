@@ -10,7 +10,7 @@ use crate::*;
 
 /// Used to retrieve a handle from [`RegistryHandle::bind`].
 ///
-/// Bind creates both a handle ([`XdgWmBaseGlobal`]) and an async task ([`WmHandlePingPong`]) for
+/// Bind creates both a handle ([`WmBaseHandle `]) and an async task ([`WmHandlePingPong`]) for
 /// running the ping-pong requests. These are retrieved using [`XdgWmBaseGlobal::into_parts`].
 ///
 /// # Example

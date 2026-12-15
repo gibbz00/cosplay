@@ -1,4 +1,6 @@
-//! # `cosplay-agent` - Common utilities shared between `cosplay-client` and `cosplay-server`.
+//! # `cosplay-agent`
+//!
+//!  Common utilities shared between cosplay client and server crates.
 
 pub mod agent_marker;
 pub(crate) use agent_marker::{Agent, Client, Server};

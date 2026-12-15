@@ -1,12 +1,12 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
 use cosplay_agent::geometry::{Dimensions, Rectangle};
-use cosplay_protocols_wayland::wl_shm::PixelFormat;
 use cosplay_client_wayland::{
     compositor::{CompositorHandle, Empty},
     shared_memory::{Available, ShmBuffer, ShmHandle},
 };
 use cosplay_client_xdg_shell::{ToplevelHandle, ToplevelState, XdgWmBaseGlobal};
+use cosplay_protocols_wayland::wl_shm::PixelFormat;
 
 const PIXEL_FORMAT: PixelFormat = PixelFormat::Argb8888;
 const PIXEL_DENSITY: usize = const {
@@ -20,7 +20,7 @@ const PIXEL_DENSITY: usize = const {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
 
-    let (request_queue, event_mediator, mut registry_handle, sync_handle) = cosplay_client_core::ClientSetup::setup(None).await?;
+    let (request_queue, event_mediator, mut registry_handle, sync_handle) = cosplay_client_core::setup(None).await?;
 
     tokio::spawn(request_queue.run());
     tokio::spawn(event_mediator.run());

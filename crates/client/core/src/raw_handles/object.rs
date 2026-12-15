@@ -5,13 +5,11 @@ use crate::*;
 /// "Raw" object handle - Provides the base functionality for wrapping object specific
 /// invariants.
 ///
-/// # Lifecycle management: Removal
-///
-/// Most wrappers should have a drop implementation that sends the object's destructor request.
+/// Most wrappers should have a drop implementation which send the object's destructor request.
 /// Easies way to go about this is to use a [`ScopedObjectHandle`].
 ///
-/// This also ensures that the server sends a `wl_display::delete_id` event, which among other
-/// things; allows the event mediator to return the object ID to the ID pool.
+/// This also ensures that the server sends a `wl_display::delete_id` event, which also allows the
+/// event mediator to return the object's ID to the ID pool.
 #[pin_project::pin_project]
 pub struct ObjectHandle<I> {
     pub(crate) request: RequestHandle<I>,
