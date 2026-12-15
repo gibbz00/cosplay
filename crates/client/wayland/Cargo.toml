@@ -1,5 +1,5 @@
 [package]
-name = "cosplay-wayland-client"
+name = "cosplay-client-wayland"
 
 edition.workspace = true
 version.workspace = true

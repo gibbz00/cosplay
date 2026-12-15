@@ -8,7 +8,7 @@ version.workspace = true
 cosplay-agent.workspace = true
 cosplay-codec.workspace = true
 cosplay-client-core.workspace = true
-cosplay-wayland-client.workspace = true
+cosplay-client-wayland.workspace = true
 
 cosplay-protocols-wayland.workspace = true
 cosplay-protocols-xdg-shell.workspace = true

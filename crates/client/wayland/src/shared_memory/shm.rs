@@ -99,7 +99,7 @@ impl ShmHandle {
     ///
     /// ```
     /// use cosplay_client_core::{RegistryHandle, SyncHandle};
-    /// use cosplay_wayland_client::shared_memory::ShmHandle;
+    /// use cosplay_client_wayland::shared_memory::ShmHandle;
     /// use cosplay_agent::geometry::Dimensions;
     /// use cosplay_protocols_wayland::wl_shm::PixelFormat;
     ///

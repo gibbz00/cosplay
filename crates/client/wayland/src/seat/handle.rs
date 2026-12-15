@@ -54,7 +54,7 @@ impl SeatHandle {
     /// roundtrip sync before the first `get_pointer()` request.
     ///
     /// ```rust,no_run
-    /// # use cosplay_wayland_client::seat::SeatHandle;
+    /// # use cosplay_client_wayland::seat::SeatHandle;
     /// async fn create_pointer(
     ///     registry_handle: &mut cosplay_client_core::RegistryHandle,
     ///     sync_handle: &cosplay_client_core::SyncHandle,

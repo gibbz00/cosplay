@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use cosplay_client_core::*;
 use cosplay_protocols_xdg_shell::xdg_wm_base::{Ping, Pong, XdgWmBase, XdgWmBaseEvent};
-use cosplay_wayland_client::compositor::{CompositorHandle, Empty};
+use cosplay_client_wayland::compositor::{CompositorHandle, Empty};
 
 use crate::*;
 

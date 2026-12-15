@@ -2,7 +2,7 @@
 
 use cosplay_agent::geometry::{Dimensions, Rectangle};
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
-use cosplay_wayland_client::{
+use cosplay_client_wayland::{
     compositor::{CompositorHandle, Empty},
     shared_memory::{Available, ShmBuffer, ShmHandle},
 };

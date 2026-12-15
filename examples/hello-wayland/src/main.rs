@@ -5,7 +5,7 @@ use cosplay_protocols_wayland::{
     wl_pointer::{Button, ButtonState, WlPointerEvent},
     wl_shm::PixelFormat,
 };
-use cosplay_wayland_client::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
+use cosplay_client_wayland::{compositor::CompositorHandle, seat::SeatHandle, shared_memory::ShmHandle};
 use cosplay_xdg_shell_client::{ToplevelState, XdgWmBaseGlobal};
 
 mod cat;

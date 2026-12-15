@@ -31,7 +31,7 @@ cosplay-protocols-xdg-shell = { path = "./crates/protocols/xdg-shell" }
 # Agent
 cosplay-agent = { path = "./crates/agent" }
 cosplay-client-core = { path = "./crates/client/core" }
-cosplay-wayland-client = { path = "./crates/client/wayland" }
+cosplay-client-wayland = { path = "./crates/client/wayland" }
 cosplay-xdg-shell-client = { path = "./crates/client/xdg-shell" }
 
 anyhow = "1"

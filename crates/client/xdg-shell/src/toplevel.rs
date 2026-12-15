@@ -8,7 +8,7 @@ use cosplay_protocols_xdg_shell::{
     xdg_toplevel::{self, XdgToplevel, XdgToplevelEvent},
     xdg_wm_base::GetXdgSurface,
 };
-use cosplay_wayland_client::{
+use cosplay_client_wayland::{
     compositor::{CompositorHandle, Empty, Pending, SurfaceHandle},
     seat::SeatHandle,
     shared_memory::{Available, Committed, ShmBuffer},

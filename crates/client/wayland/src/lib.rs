@@ -1,4 +1,4 @@
-//! # `cosplay-wayland-client`
+//! # `cosplay-client-wayland`
 //!
 //! Provides [`cosplay_client_core::ObjectHandle`] wrappers for encapsulating the behaviour
 //! described in the core Wayland protocol.
