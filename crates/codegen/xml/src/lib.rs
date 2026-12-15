@@ -1,7 +1,7 @@
 //! # `cosplay-xml` - Items for deserializing Wayland XML protocol declarations.
 //!
-//! Intended to be usable by different implementations of wayland protocol code generators, with
-//! [`Protocol::from_xml`] being the starting point.
+//! Intended to be independent of any wayland protocol code generator, with [`Protocol::from_xml`]
+//! being the starting point.
 //!
 //! ## Example
 //!

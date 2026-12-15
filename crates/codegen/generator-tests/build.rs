@@ -17,10 +17,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     for entry in std::fs::read_dir(XML_DIR)? {
-        let path = entry?.path();
+        let xml_path = entry?.path();
+        let xml_path = xml_path.as_path();
 
-        let config_path = {
-            let name = path
+        let protocol = {
+            let xml = std::fs::read_to_string(xml_path).map_err(|err| format!("Unable to read XML at {}: {err}", xml_path.display()))?;
+            cosplay_xml::Protocol::from_xml(&xml).map_err(|err| format!("Failed to deserialize XML: {err}"))?
+        };
+
+        let config = {
+            let name = xml_path
                 .file_stem()
                 .expect("Path has no file name.")
                 .to_str()
@@ -28,10 +34,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let toml_path = Path::new(TOML_DIR).join(format!("{name}.toml"));
 
-            toml_path.exists().then_some(toml_path)
+            match toml_path.exists() {
+                true => {
+                    let path = toml_path.as_path();
+
+                    let config_str =
+                        std::fs::read_to_string(path).map_err(|err| format!("Unable to read config at {}: {err}", path.display()))?;
+
+                    toml::from_str(&config_str).map_err(|err| format!("Failed to deserialize config: {}", err))?
+                }
+                false => Default::default(),
+            }
         };
 
-        let rust = cosplay_scanner::run(&path, config_path.as_deref()).expect("Failed to run scanner.");
+        let rust = cosplay_generator::Generator::run(protocol, config);
 
         output_file.write_all(rust.as_bytes())?;
     }

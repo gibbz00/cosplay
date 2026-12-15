@@ -1,9 +1,0 @@
-[package]
-name = "cosplay-scanner-bin"
-
-edition.workspace = true
-version.workspace = true
-
-[dependencies]
-clap = { version = "=4.6.9", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
-cosplay-scanner.workspace = true

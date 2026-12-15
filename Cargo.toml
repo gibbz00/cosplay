@@ -23,7 +23,6 @@ cosplay-codec = { path = "./crates/wire/codec" }
 cosplay-net = { path = "./crates/wire/net" }
 # Codegen
 cosplay-generator = { path = "./crates/codegen/generator" }
-cosplay-scanner = { path = "./crates/codegen/scanner" }
 cosplay-xml = { path = "./crates/codegen/xml" }
 # Protocols
 cosplay-protocols-wayland = { path = "./crates/protocols/wayland" }
