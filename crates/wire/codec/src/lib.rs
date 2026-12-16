@@ -80,7 +80,7 @@ mod message;
 pub use message::{DecodeMessage, EncodeMessage, Message};
 
 mod opaque_message;
-pub use opaque_message::{OpapueMessageMismatchError, OpaqueMessage};
+pub use opaque_message::{OpaqueMessage, OpaqueMessageMismatchError};
 
 mod interface;
 pub use interface::{Interface, ReleaseRequest};

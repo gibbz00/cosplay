@@ -16,7 +16,7 @@ pub struct OpaqueMessage {
 /// Returned from [`OpaqueMessage::matches`]
 #[derive(Debug, thiserror::Error)]
 #[allow(missing_docs)]
-pub enum OpapueMessageMismatchError {
+pub enum OpaqueMessageMismatchError {
     #[error("Received opcode '{0}' does not match the expected message opcode '{1}'.")]
     Opcode(u16, u16),
     #[error("Received object identifier '{0}' does not match the expected object identifier '{1}'.")]
@@ -43,13 +43,13 @@ impl OpaqueMessage {
     }
 
     /// Assert `self` contains a message of type M belonging to the provided `object`.
-    pub fn matches<M: Message>(&self, object: ObjectId<M::Interface>) -> Result<(), OpapueMessageMismatchError> {
+    pub fn matches<M: Message>(&self, object: ObjectId<M::Interface>) -> Result<(), OpaqueMessageMismatchError> {
         if !self.has_opcode::<M>() {
-            return Err(OpapueMessageMismatchError::Opcode(self.op_code, M::OP_CODE));
+            return Err(OpaqueMessageMismatchError::Opcode(self.op_code, M::OP_CODE));
         }
 
         if object.inner != self.object_id {
-            return Err(OpapueMessageMismatchError::ObjectId(object.inner(), self.object_id.inner()));
+            return Err(OpaqueMessageMismatchError::ObjectId(object.inner(), self.object_id.inner()));
         }
 
         Ok(())
