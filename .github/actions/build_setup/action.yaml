@@ -17,3 +17,4 @@ runs:
     with:
       nix_path: nixpkgs=channel:nixos-unstable
   - run: nix develop
+    shell: bash
