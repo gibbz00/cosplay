@@ -51,11 +51,25 @@ impl RegistryHandle {
     /// to call [`SyncHandle::sync`] after before the first bind. Attempting
     /// to bind to globals which have yet to be advertised results in a
     /// [`BindError::NotRegistered`] error being returned.
+    ///
+    /// `bind()` selects the "first" global object the registry finds for a
+    /// given interface. For most interfaces, only one global instance can be
+    /// expected. But others such `wl_output` may have multiple. Those which
+    /// want to enumerate and select a given global to bind to should instead
+    /// use [`Self::bind_numbered`].
     pub fn bind<H: GlobalHandle>(&mut self) -> Result<H, BindError>
     where
         H::Interface: Interface,
     {
         self.bind_raw::<H::Interface>().map(H::from_raw)
+    }
+
+    /// See [`Self::bind`] for an introduction and [`Self::bind_raw_numbered`] for an example.
+    pub fn bind_numbered<H: GlobalHandle>(&mut self, number_name: u32) -> Result<H, BindError>
+    where
+        H::Interface: Interface,
+    {
+        self.bind_raw_numbered::<H::Interface>(number_name).map(H::from_raw)
     }
 
     /// Create a raw [`ObjectHandle`] for a registered global instance of `I`.
@@ -64,6 +78,52 @@ impl RegistryHandle {
     /// for `ObjectHandle<WlRegistry>`), for encapsulating interface-specific
     /// logic. Such globals can instead be bound by using [`Self::bind`].
     pub fn bind_raw<I: Interface>(&mut self) -> Result<ObjectHandle<I>, BindError> {
+        self.sync_map()?;
+
+        let (number, entry) = self.registry_map.get_first::<I>().ok_or(BindError::NotRegistered)?;
+        self.bind_entry(number, entry.server_version)
+    }
+
+    /// Bind to a specific number for registered global.
+    ///
+    /// Active numbers for a give interface can be retrieved with [`Self::find_numbers`].
+    ///
+    /// # Example
+    /// ```rust,no_run
+    /// use cosplay_client_core::RegistryHandle;
+    /// use cosplay_protocols_wayland::wl_output::WlOutput;
+    ///
+    /// fn ex(registry_handle: &mut RegistryHandle) {
+    ///     let outputs = registry_handle
+    ///         .find_numbers::<WlOutput>()
+    ///         .expect("Failed to sync globals.");
+    ///
+    ///     let first = *outputs.first().expect("At least one output.");
+    ///
+    ///     let output_handle = registry_handle
+    ///         .bind_raw_numbered::<WlOutput>(first)
+    ///         .expect("Failed to bind to bind wl_output global.");
+    /// }
+    /// ```
+    pub fn bind_raw_numbered<I: Interface>(&mut self, number_name: u32) -> Result<ObjectHandle<I>, BindError> {
+        self.sync_map()?;
+
+        let entry = self.registry_map.get_numbered::<I>(number_name).ok_or(BindError::NotRegistered)?;
+        self.bind_entry(number_name, entry.server_version)
+    }
+
+    /// Returns assigned numbers registered globals for a given interface.
+    ///
+    /// Use to call [`Self::bind_numbered`] and [`Self::bind_raw_numbered`].
+    pub fn find_numbers<I: Interface>(&mut self) -> Result<Vec<u32>, ObjectEventsError> {
+        self.sync_map()?;
+
+        let numbers = self.registry_map.find_numbers::<I>();
+
+        Ok(numbers)
+    }
+
+    fn sync_map(&mut self) -> Result<(), ObjectEventsError> {
         // Make sure that map is up to date.
         for inbound_result in self.handle.event.iter() {
             match inbound_result? {
@@ -76,28 +136,27 @@ impl RegistryHandle {
             }
         }
 
-        let RegistryEntry { number_name, server_version } = self.registry_map.get::<I>().ok_or(BindError::NotRegistered)?;
+        Ok(())
+    }
 
-        let resolved_version = std::cmp::min(*server_version, I::VERSION);
+    fn bind_entry<I: Interface>(&mut self, number_name: u32, server_version: u32) -> Result<ObjectHandle<I>, BindError> {
+        let resolved_version = std::cmp::min(server_version, I::VERSION);
 
         let interface_name = I::NAME.to_string();
 
-        let subobject = self
+        let sub_object = self
             .handle
             .request
             .init_subobject_with_version(resolved_version, |new_id| wl_registry::Bind {
-                name: *number_name,
+                name: number_name,
                 id: OpaqueNewObjectId {
-                    // Seems a bit superfluous given the name argument. Regardless,
-                    // most compositors will error if this does not match with the
-                    // name sent over `wl_registry::global`.
                     interface_name,
                     interface_version: resolved_version,
                     object_id: OpaqueObjectId::new(new_id.inner()),
                 },
             })?;
 
-        Ok(subobject)
+        Ok(sub_object)
     }
 }
 
@@ -110,19 +169,19 @@ impl RegistryHandle {
 //
 
 mod map {
-    use std::collections::HashMap;
+    use std::collections::{HashMap, hash_map::Entry};
 
     use cosplay_codec::Interface;
     use cosplay_protocols_wayland::wl_registry::{Global, GlobalRemove};
 
     #[derive(Default)]
     pub(crate) struct RegistryMap {
-        inner: HashMap<String, RegistryEntry>,
+        // interface -> number (name) -> entry
+        inner: HashMap<String, HashMap<u32, RegistryEntry>>,
     }
 
-    #[derive(Debug, PartialEq)]
+    #[derive(Debug, PartialEq, Clone, Copy)]
     pub(crate) struct RegistryEntry {
-        pub(crate) number_name: u32,
         pub(crate) server_version: u32,
     }
 
@@ -137,24 +196,44 @@ mod map {
                 "Registering new global."
             );
 
-            let entry = RegistryEntry { number_name: name, server_version: version };
+            let entry = RegistryEntry { server_version: version };
 
-            self.inner.insert(interface, entry);
+            match self.inner.entry(interface) {
+                Entry::Occupied(mut occupied) => {
+                    occupied.get_mut().insert(name, entry);
+                }
+                Entry::Vacant(vacant) => {
+                    let inner = HashMap::from_iter([(name, entry)]);
+                    vacant.insert(inner);
+                }
+            }
         }
 
         pub fn remove(&mut self, global_remove: GlobalRemove) -> Option<RegistryEntry> {
             tracing::debug!(number_name = global_remove.name, "Removing global.");
 
-            // Probably not the end of the world performance-wise, given the simplicity traded for.
-            self.inner
-                .iter()
-                .find_map(|(name, entry)| (entry.number_name == global_remove.name).then_some(name))
-                .cloned()
-                .and_then(|name| self.inner.remove(&name))
+            for inner in self.inner.values_mut() {
+                if let Some(removed_entry) = inner.remove(&global_remove.name) {
+                    return Some(removed_entry);
+                }
+            }
+
+            None
         }
 
-        pub fn get<I: Interface>(&self) -> Option<&RegistryEntry> {
-            self.inner.get(I::NAME)
+        pub fn get_first<I: Interface>(&self) -> Option<(u32, RegistryEntry)> {
+            self.inner.get(I::NAME)?.iter().next().map(|(number, entry)| (*number, *entry))
+        }
+
+        pub fn get_numbered<I: Interface>(&self, number: u32) -> Option<RegistryEntry> {
+            self.inner.get(I::NAME)?.get(&number).copied()
+        }
+
+        pub fn find_numbers<I: Interface>(&self) -> Vec<u32> {
+            self.inner
+                .get(I::NAME)
+                .map(|inner| inner.keys().copied().collect())
+                .unwrap_or_default()
         }
     }
 
@@ -165,7 +244,7 @@ mod map {
         use super::*;
 
         fn mock_entry() -> RegistryEntry {
-            RegistryEntry { number_name: 123, server_version: 456 }
+            RegistryEntry { server_version: 456 }
         }
 
         fn mock_global() -> Global {
@@ -180,15 +259,15 @@ mod map {
         fn register() {
             let mut map = RegistryMap::default();
 
-            assert!(map.get::<WlShm>().is_none());
+            assert!(map.get_first::<WlShm>().is_none());
 
             map.register(mock_global());
 
-            let stored = map.get::<WlShm>().unwrap();
+            let (_, stored) = map.get_first::<WlShm>().unwrap();
 
             let expected = mock_entry();
 
-            assert_eq!(&expected, stored);
+            assert_eq!(expected, stored);
         }
 
         #[test]
@@ -199,11 +278,11 @@ mod map {
 
             map.register(mock_global());
 
-            assert!(!map.inner.is_empty());
+            assert!(!map.inner.get(WlShm::NAME).unwrap().is_empty());
 
             let removed = map.remove(mock_global_remove()).unwrap();
 
-            assert!(map.inner.is_empty());
+            assert!(map.inner.get(WlShm::NAME).unwrap().is_empty());
 
             let expected = mock_entry();
 
@@ -211,4 +290,4 @@ mod map {
         }
     }
 }
-pub(super) use map::{RegistryEntry, RegistryMap};
+pub(super) use map::RegistryMap;
