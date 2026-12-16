@@ -44,6 +44,8 @@ pub trait ParseArgument: Sized {
 pub enum ArgumentDecodeError {
     #[error("Not enough bytes left in argument buffer in order to decode the next argument.")]
     NotEnoughBytesLeft,
+    #[error("End of string did not end in a null byte.")]
+    MissingNull,
     #[error("Unable to convert message bytes to an UTF-8 string: {0}")]
     FromUtf8(#[from] std::string::FromUtf8Error),
     #[error("Expected a string, received null.")]
@@ -282,7 +284,10 @@ impl ParseArgument for Option<String> {
                 let mut vec = parse_vec_impl(length, bag)?;
 
                 // For null-byte.
-                vec.pop();
+                if !vec.pop().is_some_and(|byte| byte == b'\0') {
+                    // Points to malformed input.
+                    return Err(ArgumentDecodeError::MissingNull);
+                }
 
                 String::from_utf8(vec).map(Some).map_err(Into::into)
             }
@@ -451,6 +456,19 @@ mod tests {
         ];
 
         assert_eq!(&expected, &bag.bytes[..])
+    }
+
+    #[test]
+    fn string_null_ending() {
+        let bytes = BytesMut::from_iter([
+            3, 0, 0, 0, // length
+            b'a', b'b', b'c', 0,
+        ]);
+        let mut bag = ArgumentBag { bytes, fd_buffer: VecDeque::new() };
+
+        let err = String::parse(&mut bag).unwrap_err();
+
+        assert_matches!(err, ArgumentDecodeError::MissingNull);
     }
 
     #[test]
