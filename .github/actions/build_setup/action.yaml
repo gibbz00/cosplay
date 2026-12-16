@@ -12,3 +12,8 @@ runs:
     with:
       toolchain: nightly
       components: rustfmt, clippy, rust-docs
+  - name: Install nix
+    uses: cachix/install-nix-action@v25
+    with:
+      nix_path: nixpkgs=channel:nixos-unstable
+  - run: nix develop
