@@ -96,7 +96,7 @@ impl TestDriver {
         handle
     }
 
-    pub fn bind_gloal<H: GlobalHandle>(&mut self) -> H
+    pub fn bind_global<H: GlobalHandle>(&mut self) -> H
     where
         H::Interface: Interface,
     {

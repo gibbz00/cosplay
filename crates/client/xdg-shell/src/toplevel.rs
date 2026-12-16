@@ -345,7 +345,7 @@ mod tests {
     fn drop_toplevel_then_surface() {
         let mut driver = TestDriver::new();
 
-        let compositor = driver.bind_gloal::<CompositorHandle>();
+        let compositor = driver.bind_global::<CompositorHandle>();
 
         let wayland_surface = compositor.create_surface().unwrap();
         driver.request_queue_rx.try_recv().unwrap();

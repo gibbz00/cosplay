@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn sync_supported_formats() {
         let mut driver = TestDriver::new();
-        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+        let mut shm_handle = driver.bind_global::<ShmHandle>();
 
         assert!(shm_handle.supported_formats.is_empty());
 
@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn send_release_on_drop() {
         let mut driver = TestDriver::new();
-        let shm_handle = driver.bind_gloal::<ShmHandle>();
+        let shm_handle = driver.bind_global::<ShmHandle>();
 
         driver.assert_queued_destructor_on_drop::<wl_shm::Release, _>(shm_handle.inner.id(), shm_handle);
     }
@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn create_buffer_unknown_format_err() {
         let mut driver = TestDriver::new();
-        let shm_handle = driver.bind_gloal::<ShmHandle>();
+        let shm_handle = driver.bind_global::<ShmHandle>();
 
         let error = shm_handle
             .create_shm_buffer(Dimensions { width: 0, height: 0 }, PixelFormat::Argb8888)
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn create_buffer_unknown_density_err() {
         let mut driver = TestDriver::new();
-        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+        let mut shm_handle = driver.bind_global::<ShmHandle>();
 
         shm_handle.supported_formats.insert(PixelFormat::Other(0));
 
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn create_buffer_size_overflow() {
         let mut driver = TestDriver::new();
-        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+        let mut shm_handle = driver.bind_global::<ShmHandle>();
 
         shm_handle.supported_formats.insert(PixelFormat::Y8);
 
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn create_buffer_with_stride() {
         let mut driver = TestDriver::new();
-        let mut shm_handle = driver.bind_gloal::<ShmHandle>();
+        let mut shm_handle = driver.bind_global::<ShmHandle>();
 
         shm_handle.supported_formats.insert(PixelFormat::Argb8888);
         shm_handle.supported_formats.insert(PixelFormat::Y8);
