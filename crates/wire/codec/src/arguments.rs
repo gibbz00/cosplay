@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn optional_object_id_encoding() {
         assert_bijective_encoding(Some(mock_id()));
-        assert_bijective_encoding(Option::<String>::None);
+        assert_bijective_encoding(Option::<ObjectId<()>>::None);
     }
 
     #[test]

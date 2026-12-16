@@ -7,9 +7,6 @@ use cosplay_protocols_wayland::wl_shm::{self, PixelFormat, WlShm};
 use crate::*;
 
 /// Handle to a `wl_shm` instance.
-///
-/// Drop implementation will both queue a [`wl_shm::Release`] request in
-/// addition to performing a local `munmap`.
 pub struct ShmHandle {
     inner: ScopedObjectHandle<WlShm>,
     supported_formats: HashSet<PixelFormat>,

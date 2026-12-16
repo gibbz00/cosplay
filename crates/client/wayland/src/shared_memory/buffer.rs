@@ -26,6 +26,9 @@ pub struct Available {
 /// Coordinates interactions with `wl_shm_pool`, and `wl_buffer`.
 ///
 /// Created with [`ShmHandle::create_shm_buffer`].
+///
+/// Drop will both queue a [`wl_shm::Release`] request in
+/// addition to performing a local `munmap`.
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
 

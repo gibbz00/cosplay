@@ -4,8 +4,6 @@ use rustix::mm::{MapFlags, MremapFlags, ProtFlags};
 
 /// Shared memory mapped region to an in-memory file that has been sent to the server using
 /// [`cosplay_protocols_wayland::wl_shm::CreatePool`].
-///
-/// Drop implementation calls `munmap`.
 #[derive(Debug)]
 pub(crate) struct ShmRegion {
     wide_ptr: ShmPointer,
