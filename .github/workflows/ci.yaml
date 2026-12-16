@@ -1,0 +1,106 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: full
+jobs:
+  pre-commit:
+    name: Validate `pre-commit` Hooks
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v25
+      with:
+        nix_path: nixpkgs=channel:nixos-unstable
+    - run: nix flake check -L
+  conventional_commits:
+    name: Conventional Commit Checking
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+      - name: Assert conventional commit usage
+        uses: oknozor/cocogitto-action@v4
+  lychee_links:
+    name: Broken URL Checking
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Run lychee
+        uses: lycheeverse/lychee-action@v2.7.0
+        with:
+          fail: true
+  cargo_fmt:
+    name: Format Checking
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+  clippy:
+    name: Lint Checking
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: Run clippy
+        run: cargo clippy --all-features --tests -- -D warnings
+  docs_validation:
+    name: Developer Documentation Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: Run cargo doc
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps --all-features
+  audit:
+    name: Dependency Auditing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: taiki-e/install-action@cargo-deny
+      - name: Vulnerability scanning
+        run: cargo deny check advisories
+  cargo_test:
+    name: Execute Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: Run tests
+        run: cargo test --workspace -- --nocapture
+  coverage:
+    name: Report Code Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Generate code coverage
+        run: cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          fail_ci_if_error: true

@@ -26,16 +26,6 @@ This will install all the necessary project tools (toolchains, linters, git-hook
 
 Shells can be exited by typing exit, or with the Ctrl + D  shortcut.
 
-## Checks
-
-Most checks are packaged into one command:
-
-```sh
-nix flake check -L
-```
-
-This run most of what CI does. (Conversely, CI is often declared as nix flake check).
-
 ## General Principles
 
 There are some things that should be kept in mind when contributing to this project.
@@ -59,6 +49,14 @@ cargo test
 
 ```sh
 cargo doc --no-deps --all-features --open
+```
+
+## Running pre-commit checks
+
+Most checks are packaged into one command:
+
+```sh
+nix flake check -L
 ```
 
 ## Release (for maintainers)

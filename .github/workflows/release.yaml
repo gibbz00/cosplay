@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+    - '[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  publish_crates:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v6
+      - name: Build setup
+        uses: ./.github/actions/build_setup
+      - name: Publish the respective crates
+        # Do not pass workspace avoid publishing example and test crates.
+        run: >-
+          cargo publish
+          --package cosplay-ancillary
+          --package cosplay-codec
+          --package cosplay-net
+          --package cosplay-generator
+          --package cosplay-xml
+          --package cosplay-protocols-wayland
+          --package cosplay-protocols-xdg-shell
+          --package cosplay-agent
+          --package cosplay-client-core
+          --package cosplay-client-wayland
+          --package cosplay-client-xdg-shell

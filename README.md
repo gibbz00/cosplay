@@ -4,6 +4,8 @@
 [![ci_status](https://img.shields.io/github/actions/workflow/status/gibbz00/cosplay/ci.yaml?style=for-the-badge)](https://github.com/gibbz00/cosplay/actions/workflows/ci.yaml)
 [![codecov](https://img.shields.io/codecov/c/gh/gibbz00/cosplay?token=LSCR1IVCXH&style=for-the-badge)](https://codecov.io/gh/gibbz00/cosplay)
 [![license](https://img.shields.io/github/license/gibbz00/cosplay.svg?style=for-the-badge)](https://github.com/gibbz00/cosplay/blob/main/LICENSE.md)
+[![crates_io](https://img.shields.io/crates/v/cosplay-client-core.svg?style=for-the-badge)](https://crates.io/crates/cosplay-client-core)
+[![docs_rs](https://img.shields.io/docsrs/cosplay-client-core/latest.svg?style=for-the-badge)](https://docs.rs/cosplay-client-core)
 
 Cosplay aims to be a full actor based wayland protocol implementation intended for both server and client applications.
 Currently, only the client side runtime has been released.
