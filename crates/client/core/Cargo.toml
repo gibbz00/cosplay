@@ -28,5 +28,7 @@ tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
+cosplay-client-core = { path = ".", features = ["test-driver"] }
+
 serial_test.workspace = true
 tokio = { workspace = true, features = ["rt"] }

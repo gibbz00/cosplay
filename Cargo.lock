@@ -148,6 +148,7 @@ name = "cosplay-client-core"
 version = "0.0.0"
 dependencies = [
  "cosplay-agent",
+ "cosplay-client-core",
  "cosplay-codec",
  "cosplay-net",
  "cosplay-protocols-wayland",
