@@ -14,8 +14,18 @@ pub struct OpaqueFrameEncoder {
     __priv: (),
 }
 
+/// Returned from [`OpaqueFrameEncoder`].
+#[derive(Debug, thiserror::Error)]
+#[allow(missing_docs)]
+pub enum OpaqueFrameEncodeError {
+    #[error("Total argument length does not fit into a u16: {0}")]
+    ArgumentOverflow(usize),
+    #[error("Unknown I/O error occurred.")]
+    Io(#[from] std::io::Error),
+}
+
 impl tokio_util::codec::Encoder<&OpaqueFrame> for OpaqueFrameEncoder {
-    type Error = std::io::Error;
+    type Error = OpaqueFrameEncodeError;
 
     fn encode(&mut self, frame: &OpaqueFrame, dst: &mut BytesMut) -> Result<(), Self::Error> {
         let OpaqueFrame { object_id, op_code, argument_buffer } = frame;
@@ -23,6 +33,10 @@ impl tokio_util::codec::Encoder<&OpaqueFrame> for OpaqueFrameEncoder {
         dst.put_u32_ne(*object_id);
 
         let total_length = argument_buffer.len() + HEADER_LENGTH;
+
+        if total_length > u16::MAX as usize {
+            return Err(OpaqueFrameEncodeError::ArgumentOverflow(total_length));
+        }
 
         dst.put_u32_ne(((total_length as u32) << 16) + *op_code as u32);
 

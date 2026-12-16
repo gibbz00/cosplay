@@ -33,13 +33,13 @@ impl<W: AsyncWrite + AncillaryWriteBuffer + Unpin> WaylandMessageSink<W> {
         &mut self,
         object_id: ObjectId<M::Interface>,
         message: M,
-    ) -> std::io::Result<()> {
+    ) -> Result<(), OpaqueFrameEncodeError> {
         let opaque_message = OpaqueMessage::from_concrete(object_id, message);
         self.send_opaque(opaque_message).await
     }
 
     /// Send (and flush) an opaque wayland message.
-    pub async fn send_opaque(&mut self, opaque_message: OpaqueMessage) -> std::io::Result<()> {
+    pub async fn send_opaque(&mut self, opaque_message: OpaqueMessage) -> Result<(), OpaqueFrameEncodeError> {
         let OpaqueMessage { object_id, op_code, argument_buffer, fd_buffer } = opaque_message;
 
         let frame = OpaqueFrame { object_id: object_id.0, op_code, argument_buffer };

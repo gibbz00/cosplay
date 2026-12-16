@@ -206,9 +206,11 @@ impl MarshalArgument for Vec<u8> {
     fn marshal(self, bag: &mut ArgumentBag) {
         let length = self.len();
 
-        // IMPROVEMENT: Handle potential overflow? ~4.2 GB is not unfeasable
-        // to create, but goes against how wayland prefers working with shared
-        // memory mapped buffers.
+        // FIXME: Handle potential overflow in a better way? ~4.2 GB is
+        // not unfeasable to create, but may happen it is user supplied,
+        // say in xdg_top_level::set_title. This may cause a panic
+        // client side, but won't corrupt server communication due to
+        // `OpaqueFrameEncodeError::ArgumentOverflow`.
         bag.bytes.put_u32_ne(length as u32);
         bag.bytes.extend_from_slice(&self);
         bag.bytes.put_bytes(0, padding(length));
