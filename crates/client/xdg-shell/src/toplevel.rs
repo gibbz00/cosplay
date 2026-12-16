@@ -284,7 +284,7 @@ impl<S> ToplevelHandle<S> {
                     config_change.states = parse_enum_array(states);
                 }
                 XdgToplevelEvent::ConfigureBounds(xdg_toplevel::ConfigureBounds { width, height }) => {
-                    config_change.size_hint = new_dimensions(width, height)?;
+                    config_change.bounds_hint = new_dimensions(width, height)?;
                 }
                 XdgToplevelEvent::WmCapabilities(xdg_toplevel::WmCapabilities { capabilities }) => {
                     config_change.capabilities = parse_enum_array(capabilities);
