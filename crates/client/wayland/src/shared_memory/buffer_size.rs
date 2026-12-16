@@ -3,12 +3,13 @@ use std::num::NonZeroUsize;
 use cosplay_agent::geometry::Dimensions;
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 
+#[derive(Debug)]
 pub(crate) struct BufferSizeParameters {
+    pub(crate) format: PixelFormat,
     // Derived from size.
     pub(crate) len: NonZeroUsize,
     pub(crate) size: i32,
-    pub(crate) height: i32,
-    pub(crate) width: i32,
+    pub(crate) dimensions: Dimensions,
     pub(crate) stride: i32,
 }
 
@@ -36,6 +37,6 @@ impl BufferSizeParameters {
         let size = stride.checked_mul(height).ok_or(BufferSizeError::SizeOverflow)?;
         let len = NonZeroUsize::new(size as usize).ok_or(BufferSizeError::ZeroSized)?;
 
-        Ok(Self { len, size, height, width, stride })
+        Ok(Self { format, len, size, dimensions, stride })
     }
 }

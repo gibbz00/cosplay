@@ -120,6 +120,9 @@ impl SeatHandle {
                     self.name = Some(event.name);
                 }
                 WlSeatEvent::Capabilities(event) => {
+                    // FIXME: This should probably be running as background
+                    // task. Existing device handles won't get updates unless a
+                    // seat operation is performed.
                     self.handle_capability_change(event.capabilities.inner());
                 }
             }

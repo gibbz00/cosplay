@@ -133,7 +133,7 @@ impl ShmHandle {
             .init_subobject(|id| wl_shm::CreatePool { id, fd: shm_region.clone_fd(), size: size_parameters.size })
             .map_err(CreateShmBufferError::CreatePool)?;
 
-        ShmBuffer::new(format, dimensions, &size_parameters, raw_pool_handle.into(), shm_region).map_err(CreateShmBufferError::CreateBuffer)
+        ShmBuffer::new(size_parameters, raw_pool_handle.into(), shm_region).map_err(CreateShmBufferError::CreateBuffer)
     }
 }
 
