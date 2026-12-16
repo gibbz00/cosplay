@@ -16,24 +16,24 @@ exclude = ["/.github"]
 license = "MPL-2.0"
 readme = "README.md"
 repository = "https://github.com/gibbz00/cosplay"
-version = "0.1.0"
+version = "0.0.0"
 
 [workspace.dependencies]
 # Wire
-cosplay-ancillary = { path = "./crates/wire/ancillary" }
-cosplay-codec = { path = "./crates/wire/codec" }
+cosplay-ancillary = { version = "*", path = "./crates/wire/ancillary" }
+cosplay-codec = { version = "*", path = "./crates/wire/codec" }
 cosplay-net = { path = "./crates/wire/net" }
 # Codegen
-cosplay-generator = { path = "./crates/codegen/generator" }
-cosplay-xml = { path = "./crates/codegen/xml" }
+cosplay-generator = { version = "*", path = "./crates/codegen/generator" }
+cosplay-xml = { version = "*", path = "./crates/codegen/xml" }
 # Protocols
-cosplay-protocols-wayland = { path = "./crates/protocols/wayland" }
-cosplay-protocols-xdg-shell = { path = "./crates/protocols/xdg-shell" }
+cosplay-protocols-wayland = { version = "*", path = "./crates/protocols/wayland" }
+cosplay-protocols-xdg-shell = { version = "*", path = "./crates/protocols/xdg-shell" }
 # Agent
-cosplay-agent = { path = "./crates/agent" }
-cosplay-client-core = { path = "./crates/client/core" }
-cosplay-client-wayland = { path = "./crates/client/wayland" }
-cosplay-client-xdg-shell = { path = "./crates/client/xdg-shell" }
+cosplay-agent = { version = "*", path = "./crates/agent" }
+cosplay-client-core = { version = "*", path = "./crates/client/core" }
+cosplay-client-wayland = { version = "*", path = "./crates/client/wayland" }
+cosplay-client-xdg-shell = { version = "*", path = "./crates/client/xdg-shell" }
 
 anyhow = "1"
 async-channel = "2"
