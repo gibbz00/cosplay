@@ -1,11 +1,19 @@
 [package]
 name = "cosplay-generator"
 
+authors.workspace = true
 edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
 version.workspace = true
 
 [features]
 serde = ["dep:serde"]
+
+[lints]
+workspace = true
 
 [dependencies]
 cosplay-xml.workspace = true

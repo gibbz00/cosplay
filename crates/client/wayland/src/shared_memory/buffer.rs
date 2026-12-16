@@ -1,8 +1,8 @@
 use std::marker::PhantomData;
 
 use cosplay_agent::geometry::Dimensions;
-use cosplay_codec::ObjectId;
 use cosplay_client_core::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
+use cosplay_codec::ObjectId;
 use cosplay_protocols_wayland::{
     wl_buffer::{self, WlBuffer},
     wl_shm::PixelFormat,

@@ -1,17 +1,24 @@
 [package]
 name = "cosplay-client-core"
 
+authors.workspace = true
 edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
 version.workspace = true
 
 [features]
 test-driver = []
 
+[lints]
+workspace = true
+
 [dependencies]
 cosplay-agent.workspace = true
 cosplay-codec.workspace = true
 cosplay-net.workspace = true
-
 cosplay-protocols-wayland.workspace = true
 
 pin-project.workspace = true

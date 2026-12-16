@@ -1,5 +1,5 @@
-use cosplay_codec::{Interface, ObjectId};
 use cosplay_client_core::*;
+use cosplay_codec::{Interface, ObjectId};
 use cosplay_protocols_wayland::wl_seat::{Capability, WlSeat, WlSeatEvent};
 
 use crate::*;

@@ -2,7 +2,9 @@
 name = "cosplay-generator-tests"
 
 edition.workspace = true
-version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 cosplay-codec.workspace = true

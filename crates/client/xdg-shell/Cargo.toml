@@ -1,14 +1,22 @@
 [package]
 name = "cosplay-client-xdg-shell"
 
+authors.workspace = true
 edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
 version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 cosplay-agent.workspace = true
-cosplay-codec.workspace = true
 cosplay-client-core.workspace = true
 cosplay-client-wayland.workspace = true
+cosplay-codec.workspace = true
 
 cosplay-protocols-wayland.workspace = true
 cosplay-protocols-xdg-shell.workspace = true

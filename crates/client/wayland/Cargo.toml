@@ -1,13 +1,21 @@
 [package]
 name = "cosplay-client-wayland"
 
+authors.workspace = true
 edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
 version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 cosplay-agent.workspace = true
-cosplay-codec.workspace = true
 cosplay-client-core.workspace = true
+cosplay-codec.workspace = true
 cosplay-protocols-wayland.workspace = true
 
 rustix = { workspace = true, features = ["fs", "mm"] }

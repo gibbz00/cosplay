@@ -2,14 +2,16 @@
 name = "hello-wayland"
 
 edition.workspace = true
-version.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 cosplay-agent.workspace = true
 cosplay-client-core.workspace = true
-cosplay-protocols-wayland.workspace = true
 cosplay-client-wayland.workspace = true
 cosplay-client-xdg-shell.workspace = true
+cosplay-protocols-wayland.workspace = true
 
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tracing.workspace = true

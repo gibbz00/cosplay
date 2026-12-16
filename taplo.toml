@@ -1,1 +1,4 @@
-/nix/store/rw4xab23rgg1ygxp2jk108myyhvzx0ff-taplo.toml
+[formatting]
+inline_table_expand = false
+reorder_arrays = true
+reorder_keys = true

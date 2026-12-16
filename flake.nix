@@ -1,11 +1,10 @@
 {
   inputs = {
-    flake-parts.url = "github:hercules-ci/flake-parts";
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-    parts = {
-      url = "github:gibbz00/parts";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-parts.follows = "flake-parts";
     };
   };
 
@@ -15,21 +14,22 @@
       systems = nixpkgs.lib.systems.flakeExposed;
 
       imports = [
-        inputs.parts.flakeModule.pre-commit
-        inputs.parts.flakeModule.rust
+        inputs.git-hooks.flakeModule
       ];
 
       perSystem =
         { config, pkgs, ... }:
         {
-          craneLibSrcPath = ./.;
-
           devShells.default = pkgs.mkShell {
             name = "cosplay";
 
+            packages = with pkgs; [
+              taplo
+              rustup
+            ];
+
             inputsFrom = [
               config.devShells.pre-commit
-              config.devShells.rust
             ];
 
             shellHook =
@@ -47,6 +47,35 @@
                 ln -fs ${wayland-xml} "./crates/protocols/wayland/input/protocol.xml"
                 ln -fs ${xdg-shell-xml} "./crates/protocols/xdg-shell/input/protocol.xml"
               '';
+          };
+
+          devShells.pre-commit = pkgs.mkShell {
+            inherit (config.pre-commit) shellHook;
+            packages = config.pre-commit.settings.enabledPackages;
+          };
+
+          pre-commit = {
+            settings.hooks = {
+              nixfmt.enable = true;
+              typos.enable = true;
+
+              check-yaml.enable = true;
+              check-json.enable = true;
+              check-xml.enable = true;
+              check-toml.enable = true;
+
+              convco.enable = true;
+              check-merge-conflicts.enable = true;
+              forbid-new-submodules.enable = true;
+
+              check-executables-have-shebangs.enable = true;
+              end-of-file-fixer.enable = true;
+              trim-trailing-whitespace.enable = true;
+
+              taplo.enable = true;
+              # rustfmt.enable = true;
+              # clippy.enable = true;
+            };
           };
         };
     };

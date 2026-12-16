@@ -1,5 +1,5 @@
-use cosplay_codec::{EncodeMessage, Message, ObjectId};
 use cosplay_client_core::*;
+use cosplay_codec::{EncodeMessage, Message, ObjectId};
 use cosplay_protocols_wayland::{
     wl_pointer::{WlPointer, WlPointerEvent},
     wl_seat::{self, WlSeat},
