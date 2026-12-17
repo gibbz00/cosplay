@@ -23,7 +23,7 @@ version = "0.0.0"
 # Wire
 cosplay-ancillary = { version = "*", path = "./crates/wire/ancillary" }
 cosplay-codec = { version = "*", path = "./crates/wire/codec" }
-cosplay-net = { path = "./crates/wire/net" }
+cosplay-net = { version = "*", path = "./crates/wire/net" }
 # Codegen
 cosplay-generator = { version = "*", path = "./crates/codegen/generator" }
 cosplay-xml = { version = "*", path = "./crates/codegen/xml" }
