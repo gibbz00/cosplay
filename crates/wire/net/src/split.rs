@@ -23,8 +23,8 @@ impl<const S: usize> tokio::io::AsyncRead for UnixStreamReadHalf<S> {
 }
 
 impl<const S: usize> cosplay_ancillary::AncillaryReadBuffer for UnixStreamReadHalf<S> {
-    fn get_descriptors(&mut self) -> impl IntoIterator<Item = OwnedFd> {
-        std::mem::take(&mut self.inbound_fds)
+    fn get_descriptors(&mut self, count: u8) -> Option<Vec<OwnedFd>> {
+        common::get_descriptors_impl(&mut self.inbound_fds, count)
     }
 }
 

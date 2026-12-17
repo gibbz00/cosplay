@@ -1,4 +1,4 @@
-use cosplay_xml::{Cname, Interface, Message};
+use cosplay_xml::{ArgumentVariant, Cname, Interface, Message};
 use quote::quote;
 use syn::parse_quote;
 
@@ -31,9 +31,13 @@ impl InterfaceItem {
         };
 
         let inbound_requests = Self::inbound_request_impl(&ident, &requests);
+        let fd_request_hints = Self::fd_request_hint_impl(&ident, &requests);
+
         let requests = MessageItem::quote_list(MessageType::Request, requests, message_ctx);
 
         let inbound_events = Self::inbound_events_impl(&ident, &events);
+        let fd_event_hints = Self::fd_event_hint_impl(&ident, &events);
+
         let events = MessageItem::quote_list(MessageType::Event, events, message_ctx);
 
         let enums = EnumItem::quote_list(enums, EnumContext { interface_name: &name, name_mappings: ctx.name_mappings });
@@ -54,6 +58,10 @@ impl InterfaceItem {
                 #inbound_events
 
                 #(#enums)*
+
+                #fd_request_hints
+
+                #fd_event_hints
             }
         }
     }
@@ -69,11 +77,19 @@ impl InterfaceItem {
         }
     }
 
+    fn request_direction() -> proc_macro2::TokenStream {
+        quote! { ::cosplay_codec::Request }
+    }
+
+    fn event_direction() -> proc_macro2::TokenStream {
+        quote! { ::cosplay_codec::Event }
+    }
+
     fn inbound_request_impl(interface_ident: &proc_macro2::Ident, messages: &[Message]) -> proc_macro2::TokenStream {
         Self::inbound_impl(
             interface_ident,
             &quote::format_ident!("{interface_ident}Request"),
-            &quote! { ::cosplay_codec::Request },
+            &Self::request_direction(),
             messages,
         )
     }
@@ -82,7 +98,7 @@ impl InterfaceItem {
         Self::inbound_impl(
             interface_ident,
             &quote::format_ident!("{interface_ident}Event"),
-            &quote! { ::cosplay_codec::Event },
+            &Self::event_direction(),
             messages,
         )
     }
@@ -117,6 +133,46 @@ impl InterfaceItem {
                                 .map_err(::cosplay_codec::IntoInboundError::from_decode::<#message_idents>),
                         )*
                         _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+                    }
+                }
+            }
+        }
+    }
+
+    fn fd_request_hint_impl(interface_ident: &proc_macro2::Ident, messages: &[Message]) -> proc_macro2::TokenStream {
+        Self::fd_hint_impl(interface_ident, &Self::request_direction(), messages)
+    }
+
+    fn fd_event_hint_impl(interface_ident: &proc_macro2::Ident, messages: &[Message]) -> proc_macro2::TokenStream {
+        Self::fd_hint_impl(interface_ident, &Self::event_direction(), messages)
+    }
+
+    fn fd_hint_impl(
+        interface_ident: &proc_macro2::Ident,
+        direction: &proc_macro2::TokenStream,
+        messages: &[Message],
+    ) -> proc_macro2::TokenStream {
+        fn fd_count(message: &Message) -> u8 {
+            message.arguments.iter().filter(|arg| arg.variant == ArgumentVariant::Fd).count() as u8
+        }
+
+        let arms = messages
+            .iter()
+            .map(|message| {
+                let message_ident = IdentifierItem::type_name(&message.name);
+                let fd_count = fd_count(message);
+
+                quote! { <#message_ident as ::cosplay_codec::Message>::OP_CODE => Some(#fd_count), }
+            })
+            .collect::<Vec<_>>();
+
+        quote! {
+            impl ::cosplay_codec::FdMessageHint<#direction> for #interface_ident {
+                fn resolver() -> ::cosplay_codec::ResolverFunction {
+                    #[allow(clippy::match_single_binding)]
+                    |op_code| match op_code {
+                        #(#arms)*
+                        _ => None,
                     }
                 }
             }

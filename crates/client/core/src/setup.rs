@@ -1,13 +1,13 @@
 use std::{marker::PhantomData, path::Path, sync::Arc};
 
-use cosplay_codec::{ObjectId, OpaqueFrameEncodeError, WaylandMessageSink, WaylandMessageStream};
+use cosplay_codec::{Event, FdMessageHint, Interface, ObjectId, OpaqueFrameEncodeError, WaylandMessageSink, WaylandMessageStream};
 use cosplay_net::{WaylandUnixStreamReadHalf, WaylandUnixStreamWriteHalf};
-use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display::GetRegistry};
+use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display::GetRegistry, wl_registry::WlRegistry};
 
 use crate::*;
 
 type SocketWrite = WaylandMessageSink<WaylandUnixStreamWriteHalf>;
-type SocketRead = WaylandMessageStream<WaylandUnixStreamReadHalf>;
+type SocketRead = WaylandMessageStream<WaylandUnixStreamReadHalf, cosplay_codec::Event>;
 
 /// Returned from [`setup`]
 #[derive(Debug, thiserror::Error)]
@@ -68,7 +68,12 @@ pub async fn setup(path: Option<&Path>) -> Result<(RequestQueue, EventMediator, 
     let (inbound_tx, inbound_rx) = tokio::sync::mpsc::unbounded_channel();
 
     mediator_tx
-        .send(MediatorMessage::Register(registry_id, inbound_tx))
+        .send(MediatorMessage::Register {
+            object_id: registry_id,
+            interface_name: WlRegistry::NAME,
+            fd_resolver: <WlRegistry as FdMessageHint<Event>>::resolver(),
+            object_handle_tx: inbound_tx,
+        })
         .expect("Event mediator channel closed at startup.");
 
     // IMPROVEMENT: check for errors from server before passing the control over to the actors?

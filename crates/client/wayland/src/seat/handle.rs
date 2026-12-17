@@ -1,5 +1,5 @@
 use cosplay_client_core::*;
-use cosplay_codec::{Interface, ObjectId};
+use cosplay_codec::{Event, FdMessageHint, Interface, ObjectId};
 use cosplay_protocols_wayland::wl_seat::{Capability, WlSeat, WlSeatEvent};
 
 use crate::*;
@@ -96,7 +96,7 @@ impl SeatHandle {
     where
         Self: DeviceBroadcast<T>,
         S: DeviceHandle<Device = T>,
-        S::Inner: Interface,
+        S::Inner: Interface + FdMessageHint<Event>,
     {
         self.sync_metadata()?;
 
@@ -244,7 +244,7 @@ mod tests {
     where
         S: std::fmt::Debug + DeviceHandle<Device = T>,
         SeatHandle: DeviceBroadcast<T>,
-        S::Inner: Interface,
+        S::Inner: Interface + FdMessageHint<Event>,
     {
         let mut driver = TestDriver::new();
         let mut seat_handle = driver.bind_global::<SeatHandle>();

@@ -338,6 +338,27 @@ pub mod xdg_wm_base {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for XdgWmBase {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <CreatePositioner as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetXdgSurface as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Pong as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for XdgWmBase {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Ping as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod xdg_positioner {
     /// Child surface positioner.
@@ -1165,6 +1186,34 @@ pub mod xdg_positioner {
             self.0
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for XdgPositioner {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetSize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetAnchorRect as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetAnchor as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetGravity as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetConstraintAdjustment as ::cosplay_codec::Message>::OP_CODE => {
+                    Some(0u8)
+                }
+                <SetOffset as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetReactive as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetParentSize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetParentConfigure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for XdgPositioner {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
+            }
+        }
+    }
 }
 pub mod xdg_surface {
     /// Desktop user interface surface base interface.
@@ -1660,6 +1709,28 @@ pub mod xdg_surface {
                 Error::InvalidSize => 5,
                 Error::DefunctRoleObject => 6,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for XdgSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetToplevel as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetPopup as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetWindowGeometry as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AckConfigure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for XdgSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Configure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -3105,6 +3176,40 @@ pub mod xdg_toplevel {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for XdgToplevel {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetParent as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetTitle as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetAppId as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <ShowWindowMenu as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Move as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Resize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetMaxSize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetMinSize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetMaximized as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <UnsetMaximized as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetFullscreen as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <UnsetFullscreen as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetMinimized as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for XdgToplevel {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Configure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Close as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <ConfigureBounds as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <WmCapabilities as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod xdg_popup {
     /// Short-lived, popup surfaces for menus.
@@ -3525,6 +3630,28 @@ pub mod xdg_popup {
             match self {
                 Error::InvalidGrab => 0,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for XdgPopup {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Grab as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Reposition as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for XdgPopup {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Configure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PopupDone as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Repositioned as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }

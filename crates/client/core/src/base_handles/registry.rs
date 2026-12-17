@@ -1,4 +1,4 @@
-use cosplay_codec::{Interface, OpaqueNewObjectId, OpaqueObjectId};
+use cosplay_codec::{Event, FdMessageHint, Interface, OpaqueNewObjectId, OpaqueObjectId};
 use cosplay_protocols_wayland::wl_registry::{self, WlRegistry, WlRegistryEvent};
 
 use crate::*;
@@ -59,7 +59,7 @@ impl RegistryHandle {
     /// use [`Self::bind_numbered`].
     pub fn bind<H: GlobalHandle>(&mut self) -> Result<H, BindError>
     where
-        H::Interface: Interface,
+        H::Interface: Interface + FdMessageHint<Event>,
     {
         self.bind_raw::<H::Interface>().map(H::from_raw)
     }
@@ -67,7 +67,7 @@ impl RegistryHandle {
     /// See [`Self::bind`] for an introduction and [`Self::bind_raw_numbered`] for an example.
     pub fn bind_numbered<H: GlobalHandle>(&mut self, number_name: u32) -> Result<H, BindError>
     where
-        H::Interface: Interface,
+        H::Interface: Interface + FdMessageHint<Event>,
     {
         self.bind_raw_numbered::<H::Interface>(number_name).map(H::from_raw)
     }
@@ -77,7 +77,7 @@ impl RegistryHandle {
     /// Many object will have wrappers, (just like RegistryHandle is a wrapper
     /// for `ObjectHandle<WlRegistry>`), for encapsulating interface-specific
     /// logic. Such globals can instead be bound by using [`Self::bind`].
-    pub fn bind_raw<I: Interface>(&mut self) -> Result<ObjectHandle<I>, BindError> {
+    pub fn bind_raw<I: Interface + FdMessageHint<Event>>(&mut self) -> Result<ObjectHandle<I>, BindError> {
         self.sync_map()?;
 
         let (number, entry) = self.registry_map.get_first::<I>().ok_or(BindError::NotRegistered)?;
@@ -105,7 +105,7 @@ impl RegistryHandle {
     ///         .expect("Failed to bind to bind wl_output global.");
     /// }
     /// ```
-    pub fn bind_raw_numbered<I: Interface>(&mut self, number_name: u32) -> Result<ObjectHandle<I>, BindError> {
+    pub fn bind_raw_numbered<I: Interface + FdMessageHint<Event>>(&mut self, number_name: u32) -> Result<ObjectHandle<I>, BindError> {
         self.sync_map()?;
 
         let entry = self.registry_map.get_numbered::<I>(number_name).ok_or(BindError::NotRegistered)?;
@@ -139,7 +139,11 @@ impl RegistryHandle {
         Ok(())
     }
 
-    fn bind_entry<I: Interface>(&mut self, number_name: u32, server_version: u32) -> Result<ObjectHandle<I>, BindError> {
+    fn bind_entry<I: Interface + FdMessageHint<Event>>(
+        &mut self,
+        number_name: u32,
+        server_version: u32,
+    ) -> Result<ObjectHandle<I>, BindError> {
         let resolved_version = std::cmp::min(server_version, I::VERSION);
 
         let interface_name = I::NAME.to_string();

@@ -1,7 +1,7 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use cosplay_agent::object_id_pool::ObjectIdRetriever;
-use cosplay_codec::{EncodeMessage, Interface, Message, ObjectId, OpaqueMessage};
+use cosplay_codec::{EncodeMessage, Event, FdMessageHint, Interface, Message, ObjectId, OpaqueMessage};
 use cosplay_protocols_wayland::wl_callback::WlCallback;
 
 use crate::*;
@@ -58,7 +58,7 @@ impl<I> RequestHandle<I> {
     }
 
     /// Create a subobject of the current object to which this request handle belongs to.
-    pub fn init_subobject<M: Message<Interface = I> + EncodeMessage, J: Interface>(
+    pub fn init_subobject<M: Message<Interface = I> + EncodeMessage, J: Interface + FdMessageHint<Event>>(
         &self,
         create_request: impl FnOnce(ObjectId<J>) -> M,
     ) -> Result<ObjectHandle<J>, RequestError> {
@@ -70,7 +70,7 @@ impl<I> RequestHandle<I> {
         self.init_subobject_with_version(subobject_version, create_request)
     }
 
-    pub(crate) fn init_subobject_with_version<M: Message<Interface = I> + EncodeMessage, J>(
+    pub(crate) fn init_subobject_with_version<M: Message<Interface = I> + EncodeMessage, J: Interface + FdMessageHint<Event>>(
         &self,
         resolved_version: u32,
         create_request: impl FnOnce(ObjectId<J>) -> M,
@@ -89,7 +89,12 @@ impl<I> RequestHandle<I> {
         // However, there isn't much to do anyways if either channel is closed...
 
         self.mediator_tx
-            .send(MediatorMessage::Register(new_id, tx))
+            .send(MediatorMessage::Register {
+                object_id: new_id,
+                interface_name: J::NAME,
+                fd_resolver: J::resolver(),
+                object_handle_tx: tx,
+            })
             .map_err(|_| RequestError::MediatorDown)?;
 
         self.enqueue(create_request(ObjectId::new(new_id)))?;

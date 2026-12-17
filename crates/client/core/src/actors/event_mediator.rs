@@ -1,19 +1,29 @@
 use std::collections::HashMap;
 
 use cosplay_agent::object_id_pool::ObjectIdReturner;
-use cosplay_codec::{DecodeMessage, Interface, Message, OpaqueMessage, OpaqueObjectId, WaylandMessageStream};
+use cosplay_codec::{DecodeMessage, Interface, Message, OpaqueMessage, OpaqueObjectId, ResolverFunction, WaylandMessageStream};
 use cosplay_net::WaylandUnixStreamReadHalf;
-use cosplay_protocols_wayland::{WL_DISPLAY_ID, wl_display};
+use cosplay_protocols_wayland::{
+    WL_DISPLAY_ID,
+    wl_display::{self, WlDisplay},
+};
 
 use crate::*;
 
 /// Respective requests should be sent before.
 pub(crate) enum MediatorMessage {
-    Register(OpaqueObjectId, ObjectHandleTx),
+    Register {
+        object_id: OpaqueObjectId,
+        interface_name: &'static str,
+        fd_resolver: ResolverFunction,
+        object_handle_tx: ObjectHandleTx,
+    },
 }
 
 pub type MediatorTx = tokio::sync::mpsc::UnboundedSender<MediatorMessage>;
 pub type MediatorRx = tokio::sync::mpsc::UnboundedReceiver<MediatorMessage>;
+
+type Reader = WaylandMessageStream<WaylandUnixStreamReadHalf, cosplay_codec::Event>;
 
 /// Actor responsible for reading inbound events, and then forward them to the
 /// corresponding object handles.
@@ -21,17 +31,19 @@ pub type MediatorRx = tokio::sync::mpsc::UnboundedReceiver<MediatorMessage>;
 /// The medaitor is set up by calling [`setup`], but won't process
 /// anything until [`EventMediator::run`] is called.
 pub struct EventMediator {
-    reader: WaylandMessageStream<WaylandUnixStreamReadHalf>,
+    reader: Reader,
     mediator_rx: MediatorRx,
     object_map: HashMap<OpaqueObjectId, ObjectHandleTx>,
     id_returner: ObjectIdReturner,
 }
 
 impl EventMediator {
-    pub(crate) fn new(reader: WaylandMessageStream<WaylandUnixStreamReadHalf>, id_returner: ObjectIdReturner) -> (MediatorTx, Self) {
+    pub(crate) fn new(reader: Reader, id_returner: ObjectIdReturner) -> (MediatorTx, Self) {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
 
-        let this = Self { reader, mediator_rx: rx, object_map: Default::default(), id_returner };
+        let mut this = Self { reader, mediator_rx: rx, object_map: Default::default(), id_returner };
+
+        this.reader.fd_hint_map().register::<WlDisplay>(WL_DISPLAY_ID.as_opaque());
 
         (tx, this)
     }
@@ -76,8 +88,10 @@ impl EventMediator {
 
     fn handle_mediator_message(&mut self, message: MediatorMessage) {
         match message {
-            MediatorMessage::Register(object_id, object_handle_tx) => {
-                tracing::trace!(%object_id, "Registering new object handle.");
+            MediatorMessage::Register { object_id, interface_name, fd_resolver, object_handle_tx } => {
+                tracing::trace!(%object_id, %interface_name, "Registering new object handle.");
+
+                self.reader.fd_hint_map().register_opaque(object_id, interface_name, fd_resolver);
 
                 if self.object_map.insert(object_id, object_handle_tx).is_some() {
                     tracing::error!(%object_id, "Object map insertion wrote over previous object transmitter. Object identifiers should be unique.");

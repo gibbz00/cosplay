@@ -107,8 +107,8 @@ impl<const S: usize> tokio::io::AsyncWrite for UnixStream<S> {
 }
 
 impl<const S: usize> cosplay_ancillary::AncillaryReadBuffer for UnixStream<S> {
-    fn get_descriptors(&mut self) -> impl IntoIterator<Item = OwnedFd> {
-        std::mem::take(&mut self.inbound_fds)
+    fn get_descriptors(&mut self, count: u8) -> Option<Vec<OwnedFd>> {
+        common::get_descriptors_impl(&mut self.inbound_fds, count)
     }
 }
 
@@ -120,8 +120,12 @@ impl<const S: usize> cosplay_ancillary::AncillaryWriteBuffer for UnixStream<S> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Read;
+    use std::{
+        io::Read,
+        os::fd::{AsRawFd, FromRawFd},
+    };
 
+    use cosplay_ancillary::AncillaryReadBuffer;
     use rustix::cmsg_space;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -135,6 +139,35 @@ mod tests {
         pub(crate) fn push_outbound(&mut self, fd: Arc<OwnedFd>) {
             self.outbound_fds.push_back(fd);
         }
+    }
+
+    // Needs tokio for internal AsyncFd::new call.
+    #[tokio::test]
+    async fn get_descriptors() {
+        let (mut stream, _) = mock_pair();
+
+        assert!(stream.get_descriptors(0).is_some());
+        assert!(stream.get_descriptors(1).is_none());
+
+        stream.inbound_fds.push_back(unsafe { OwnedFd::from_raw_fd(1) });
+        stream.inbound_fds.push_back(unsafe { OwnedFd::from_raw_fd(2) });
+
+        // Order is correct.
+        let mut fds = stream.get_descriptors(1).unwrap();
+        assert_eq!(1, fds.len());
+
+        let first = fds.pop().unwrap();
+        assert_eq!(1, first.as_raw_fd());
+
+        // Second still in queue.
+        assert_eq!(1, stream.inbound_fds.len());
+        assert!(stream.get_descriptors(2).is_none());
+
+        let second = stream.inbound_fds.pop_front().unwrap();
+
+        // Avoid close on drop.
+        std::mem::forget(first);
+        std::mem::forget(second);
     }
 
     #[tokio::test]

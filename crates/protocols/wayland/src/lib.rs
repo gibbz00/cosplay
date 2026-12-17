@@ -289,6 +289,26 @@ pub mod wl_display {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlDisplay {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Sync as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetRegistry as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlDisplay {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Error as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <DeleteId as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_registry {
     /// Global registry object.
@@ -484,6 +504,25 @@ pub mod wl_registry {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlRegistry {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Bind as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlRegistry {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Global as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GlobalRemove as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_callback {
     /// Callback object.
@@ -558,6 +597,23 @@ pub mod wl_callback {
                         .map_err(::cosplay_codec::IntoInboundError::from_decode::<Done>)
                 }
                 _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlCallback {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlCallback {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Done as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -712,6 +768,25 @@ pub mod wl_compositor {
             #[allow(clippy::match_single_binding)]
             match message.opcode() {
                 _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlCompositor {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <CreateSurface as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <CreateRegion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlCompositor {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }
@@ -959,6 +1034,25 @@ pub mod wl_shm_pool {
                 Error::InvalidFormat => 0,
                 Error::InvalidStride => 1,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlShmPool {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <CreateBuffer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Resize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlShmPool {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }
@@ -2116,6 +2210,25 @@ pub mod wl_shm {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlShm {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <CreatePool as ::cosplay_codec::Message>::OP_CODE => Some(1u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlShm {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Format as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_buffer {
     /// Content for a wl_surface.
@@ -2248,6 +2361,24 @@ pub mod wl_buffer {
                         )
                 }
                 _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlBuffer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlBuffer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -2771,6 +2902,30 @@ pub mod wl_data_offer {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlDataOffer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Accept as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Receive as ::cosplay_codec::Message>::OP_CODE => Some(1u8),
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Finish as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetActions as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlDataOffer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Offer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SourceActions as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Action as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_data_source {
     /// Offer to transfer data.
@@ -3248,6 +3403,31 @@ pub mod wl_data_source {
                 Error::InvalidActionMask => 0,
                 Error::InvalidSource => 1,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlDataSource {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Offer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetActions as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlDataSource {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Target as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Send as ::cosplay_codec::Message>::OP_CODE => Some(1u8),
+                <Cancelled as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <DndDropPerformed as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <DndFinished as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Action as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -3775,6 +3955,31 @@ pub mod wl_data_device {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlDataDevice {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <StartDrag as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetSelection as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlDataDevice {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <DataOffer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Enter as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Leave as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Motion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Drop as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Selection as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_data_device_manager {
     /// Data transfer interface.
@@ -4015,6 +4220,26 @@ pub mod wl_data_device_manager {
             self.0
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request>
+    for WlDataDeviceManager {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <CreateDataSource as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetDataDevice as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlDataDeviceManager {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_shell {
     /// Create desktop-style surfaces.
@@ -4144,6 +4369,23 @@ pub mod wl_shell {
             match self {
                 Error::Role => 0,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlShell {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <GetShellSurface as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlShell {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }
@@ -5012,6 +5254,35 @@ pub mod wl_shell_surface {
                 FullscreenMethod::Driver => 2,
                 FullscreenMethod::Fill => 3,
                 FullscreenMethod::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlShellSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Pong as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Move as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Resize as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetToplevel as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetTransient as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetFullscreen as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetPopup as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetMaximized as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetTitle as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetClass as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlShellSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Ping as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Configure as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PopupDone as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -6152,6 +6423,40 @@ pub mod wl_surface {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Attach as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Damage as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Frame as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetOpaqueRegion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetInputRegion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Commit as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetBufferTransform as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetBufferScale as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <DamageBuffer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Offset as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetRelease as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlSurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Enter as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Leave as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PreferredBufferScale as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PreferredBufferTransform as ::cosplay_codec::Message>::OP_CODE => {
+                    Some(0u8)
+                }
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_seat {
     /// Group of input devices.
@@ -6566,6 +6871,28 @@ pub mod wl_seat {
             match self {
                 Error::MissingCapability => 0,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlSeat {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <GetPointer as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetKeyboard as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetTouch as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlSeat {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Capabilities as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Name as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -7704,6 +8031,36 @@ pub mod wl_pointer {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlPointer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <SetCursor as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlPointer {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Enter as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Leave as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Motion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Button as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Axis as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Frame as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AxisSource as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AxisStop as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AxisDiscrete as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AxisValue120 as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AxisRelativeDirection as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Warp as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_keyboard {
     /// Keyboard input device.
@@ -8237,6 +8594,29 @@ pub mod wl_keyboard {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlKeyboard {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlKeyboard {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Keymap as ::cosplay_codec::Message>::OP_CODE => Some(1u8),
+                <Enter as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Leave as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Key as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Modifiers as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <RepeatInfo as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_touch {
     /// Touchscreen input device.
@@ -8668,6 +9048,30 @@ pub mod wl_touch {
                         )
                 }
                 _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlTouch {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlTouch {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Down as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Up as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Motion as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Frame as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Cancel as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Shape as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Orientation as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
             }
         }
     }
@@ -9326,6 +9730,29 @@ pub mod wl_output {
             self.0
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlOutput {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Release as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlOutput {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Geometry as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Mode as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Done as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Scale as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Name as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Description as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_region {
     /// Region interface.
@@ -9496,6 +9923,25 @@ pub mod wl_region {
             #[allow(clippy::match_single_binding)]
             match message.opcode() {
                 _ => Err(::cosplay_codec::IntoInboundError::UnknownOpcode(message)),
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlRegion {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Add as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <Subtract as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlRegion {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }
@@ -9700,6 +10146,24 @@ pub mod wl_subcompositor {
                 Error::BadSurface => 0,
                 Error::BadParent => 1,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlSubcompositor {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <GetSubsurface as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlSubcompositor {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }
@@ -10069,6 +10533,28 @@ pub mod wl_subsurface {
             }
         }
     }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlSubsurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetPosition as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PlaceAbove as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <PlaceBelow as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetSync as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <SetDesync as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlSubsurface {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
+            }
+        }
+    }
 }
 pub mod wl_fixes {
     /// Wayland protocol fixes.
@@ -10292,6 +10778,25 @@ pub mod wl_fixes {
             match self {
                 Error::InvalidAckRemove => 0,
                 Error::Other(other) => *other as i32,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Request> for WlFixes {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                <Destroy as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <DestroyRegistry as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                <AckGlobalRemove as ::cosplay_codec::Message>::OP_CODE => Some(0u8),
+                _ => None,
+            }
+        }
+    }
+    impl ::cosplay_codec::FdMessageHint<::cosplay_codec::Event> for WlFixes {
+        fn resolver() -> ::cosplay_codec::ResolverFunction {
+            #[allow(clippy::match_single_binding)]
+            |op_code| match op_code {
+                _ => None,
             }
         }
     }

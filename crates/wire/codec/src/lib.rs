@@ -21,9 +21,9 @@
 //! use tokio::io::{AsyncRead, AsyncWrite};
 //!
 //! async fn roundtrip_message<M, W, R>(
-//!     message: M,
+//!     event: M,
 //!     sink: &mut WaylandMessageSink<W>,
-//!     stream: &mut WaylandMessageStream<R>,
+//!     stream: &mut WaylandMessageStream<R, Event>,
 //! ) where
 //!     M: Message + EncodeMessage + DecodeMessage + Debug + Clone + PartialEq,
 //!     W: AsyncWrite + AncillaryWriteBuffer + Unpin,
@@ -31,7 +31,7 @@
 //! {
 //!     let object_id = ObjectId::new(OpaqueObjectId::new(1));
 //!
-//!     sink.send_concrete::<M>(object_id, message.clone())
+//!     sink.send_concrete::<M>(object_id, event.clone())
 //!         .await
 //!         .unwrap();
 //!
@@ -49,7 +49,7 @@
 //!         .into_concrete::<M>()
 //!         .expect("Failed to serialize opaque message");
 //!
-//!     assert_eq!(message, returned_message);
+//!     assert_eq!(event, returned_message);
 //! }
 //! ```
 
@@ -88,7 +88,10 @@ pub use interface::{Interface, ReleaseRequest};
 mod inbound;
 pub use inbound::{Direction, Event, Inbound, IntoInboundError, Request};
 
+mod fd_hint;
+pub use fd_hint::{FdHintMap, FdMessageHint, ResolverFunction};
+
 // Combines layer 1 to 3 into one cohesive API.
 
 mod stream;
-pub use stream::{WaylandMessageSink, WaylandMessageStream};
+pub use stream::{WaylandMessageSink, WaylandMessageStream, WaylandStreamError};

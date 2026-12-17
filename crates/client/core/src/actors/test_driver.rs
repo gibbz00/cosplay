@@ -6,7 +6,9 @@
 use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 
 use cosplay_agent::object_id_pool::ObjectIdReturner;
-use cosplay_codec::{DecodeMessage, EncodeMessage, Interface, Message, ObjectId, OpaqueMessage, OpaqueNewObjectId, OpaqueObjectId};
+use cosplay_codec::{
+    DecodeMessage, EncodeMessage, Event, FdMessageHint, Interface, Message, ObjectId, OpaqueMessage, OpaqueNewObjectId, OpaqueObjectId,
+};
 use cosplay_protocols_wayland::wl_registry::{Bind, WlRegistry};
 
 use super::{event_mediator::MediatorRx, request_queue::RequestQueueRx};
@@ -64,7 +66,7 @@ impl TestDriver {
         }
     }
 
-    pub fn bind_raw<I: Interface>(&mut self) -> ObjectHandle<I> {
+    pub fn bind_raw<I: Interface + FdMessageHint<Event>>(&mut self) -> ObjectHandle<I> {
         let handle = self
             .handle
             .request
@@ -85,8 +87,8 @@ impl TestDriver {
             .expect("No mediator register event sent for subobject creation");
 
         match mediator_event {
-            MediatorMessage::Register(id, inbound_tx) => {
-                self.inbound_map.insert(id, inbound_tx);
+            MediatorMessage::Register { object_id, object_handle_tx, .. } => {
+                self.inbound_map.insert(object_id, object_handle_tx);
             }
         }
 
@@ -98,7 +100,7 @@ impl TestDriver {
 
     pub fn bind_global<H: GlobalHandle>(&mut self) -> H
     where
-        H::Interface: Interface,
+        H::Interface: Interface + FdMessageHint<Event>,
     {
         let raw_handle = self.bind_raw::<H::Interface>();
         H::from_raw(raw_handle)

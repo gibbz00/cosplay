@@ -79,7 +79,7 @@ mod tests {
 
         let text = "Some string 🦀".to_string();
 
-        let received_message = roundtrip_message(BasicMessage { text: text.clone() }).await;
+        let received_message = roundtrip_request(BasicMessage { text: text.clone() }).await;
 
         assert_eq!(text, received_message.text);
     }
@@ -90,7 +90,7 @@ mod tests {
 
         let id = ObjectId::<WlB>::new(OpaqueObjectId::new(2));
 
-        let received_message = roundtrip_message(Request { id }).await;
+        let received_message = roundtrip_request(Request { id }).await;
 
         assert_eq!(id, received_message.id);
     }
@@ -102,7 +102,7 @@ mod tests {
         let local = Local::_1Y.into();
         let remote = Remote::B.into();
 
-        let received_message = roundtrip_message(EnumMessage { local, remote }).await;
+        let received_message = roundtrip_request(EnumMessage { local, remote }).await;
 
         assert_eq!(local, received_message.local);
         assert_eq!(remote, received_message.remote);
@@ -127,7 +127,7 @@ mod tests {
 
         let direction = (Direction::UP | Direction::DOWN).into();
 
-        let received_message = roundtrip_message(SomeRequest { direction }).await;
+        let received_message = roundtrip_request(SomeRequest { direction }).await;
 
         assert_eq!(direction, received_message.direction);
     }
@@ -175,25 +175,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn inbound_unknown_error() {
+    async fn missing_fd_error() {
         use super::opcodes::*;
 
-        let error = roundtrip_inbound::<Event, _>(ReqB).await.unwrap_err();
-        assert_matches!(error, IntoInboundError::UnknownOpcode(_));
+        let (left, right) = cosplay_net::new_pair().unwrap();
+        let mut sink = WaylandMessageSink::new(left);
+        let mut stream = WaylandMessageStream::<_, Request>::new(right);
+
+        let object_id = ObjectId::<Opcodes>::new(OpaqueObjectId::new(1));
+
+        sink.send_concrete(object_id, ReqB).await.unwrap();
+
+        let error = stream.receive_opaque().await.unwrap().unwrap_err();
+        assert_matches!(error, WaylandStreamError::UnknownFdCount);
     }
 
-    async fn roundtrip_message<M: Message + EncodeMessage + DecodeMessage>(message: M) -> M {
+    async fn roundtrip_request<M: Message + EncodeMessage + DecodeMessage>(message: M) -> M
+    where
+        M::Interface: Interface + FdMessageHint<cosplay_codec::Request>,
+    {
         let (left, right) = cosplay_net::new_pair().unwrap();
-        let (_left_read, left_write) = left.into_split();
-        let (right_read, _right_write) = right.into_split();
 
         let object_id = ObjectId::new(OpaqueObjectId::new(1));
 
-        let mut sink = WaylandMessageSink::new(left_write);
+        let mut sink = WaylandMessageSink::new(left);
 
         sink.send_concrete::<M>(object_id, message).await.unwrap();
 
-        let mut stream = WaylandMessageStream::new(right_read);
+        let mut stream = WaylandMessageStream::<_, cosplay_codec::Request>::new(right);
+
+        stream.fd_hint_map().register::<M::Interface>(object_id.as_opaque());
 
         let received_message = stream.receive_opaque().await.unwrap().unwrap();
         received_message.matches::<M>(object_id).unwrap();
@@ -205,7 +216,7 @@ mod tests {
         message: M,
     ) -> Result<<M::Interface as Inbound<D>>::Enum, IntoInboundError>
     where
-        M::Interface: Inbound<D>,
+        M::Interface: Interface + Inbound<D> + FdMessageHint<D>,
     {
         let (left, right) = cosplay_net::new_pair().unwrap();
         let (_left_read, left_write) = left.into_split();
@@ -218,6 +229,8 @@ mod tests {
         sink.send_concrete::<M>(object_id, message).await.unwrap();
 
         let mut stream = WaylandMessageStream::new(right_read);
+
+        stream.fd_hint_map().register::<M::Interface>(object_id.as_opaque());
 
         let message = stream.receive_opaque().await.unwrap().unwrap();
 

@@ -7,8 +7,10 @@ use std::{os::fd::OwnedFd, sync::Arc};
 
 /// Implemented on a readers buffer any file descriptors passed in control messages.
 pub trait AncillaryReadBuffer {
-    /// Retrieve any passed file descriptors *after* a data read has been performed.
-    fn get_descriptors(&mut self) -> impl IntoIterator<Item = OwnedFd>;
+    /// Retrieve `count` file descriptors *after* a data read has been performed.
+    ///
+    /// Returns None if not enough file descriptors have been passed..
+    fn get_descriptors(&mut self, count: u8) -> Option<Vec<OwnedFd>>;
 }
 
 /// Implemented writers which buffer any file descriptors passed in control messages.

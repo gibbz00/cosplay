@@ -9,6 +9,8 @@
 mod socket;
 pub(crate) use socket::UnixStreamSocket;
 
+mod common;
+
 mod stream;
 pub use stream::UnixStream;
 
