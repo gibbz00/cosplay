@@ -56,8 +56,8 @@
 // Layer 1. Bytes <--> Opaque Frame
 
 mod opaque;
-pub(crate) use opaque::{OpaqueFrame, OpaqueFrameDecoder, OpaqueFrameEncoder};
-pub use opaque::{OpaqueFrameDecodeError, OpaqueFrameEncodeError};
+pub(crate) use opaque::{OpaqueFrame, OpaqueFrameDecoder};
+pub use opaque::{OpaqueFrameDecodeError, OpaqueFrameEncodeError, OpaqueFrameEncoder};
 
 // Layer 2. Opaque Frame <--> Arguments
 

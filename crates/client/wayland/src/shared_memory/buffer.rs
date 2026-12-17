@@ -26,7 +26,7 @@ pub struct Available {
 ///
 /// Created with [`ShmHandle::create_shm_buffer`].
 ///
-/// Drop will both queue a [`wl_shm::Release`] request in
+/// Drop will both queue a [`wl_shm::Release`](cosplay_protocols_wayland::wl_shm::Release) request in
 /// addition to performing a local `munmap`.
 pub struct ShmBuffer<S> {
     state_marker: PhantomData<S>,
