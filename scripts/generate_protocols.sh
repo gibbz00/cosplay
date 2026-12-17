@@ -1,8 +1,13 @@
 #!/bin/sh
 
+set -e
+
 generate_lib() {
-  cargo run --bin cosplay-scanner -- -x "$1/input/protocol.xml" -c "$1/input/config.toml" > "$1/src/lib.rs"
+  _dir_prefix="crates/protocols/$1"
+  cargo run --bin cosplay-scanner -- -x "$_dir_prefix/input/protocol.xml" -c "$_dir_prefix/input/config.toml" > "$_dir_prefix/src/lib.rs"
 }
 
-generate_lib 'crates/protocols/xdg-shell'
-generate_lib 'crates/protocols/wayland'
+for protocol in $(ls crates/protocols);
+do
+    generate_lib $protocol
+done
