@@ -26,6 +26,8 @@ jobs:
           fetch-depth: 0
       - name: Assert conventional commit usage
         uses: oknozor/cocogitto-action@v4
+        with:
+          command: check
   lychee_links:
     name: Broken URL Checking
     runs-on: ubuntu-latest
