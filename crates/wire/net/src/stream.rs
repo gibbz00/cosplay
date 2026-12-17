@@ -68,11 +68,14 @@ impl<const S: usize> UnixStream<S> {
     /// Invariants: The file descriptor points to a *connected* unix domain
     /// socket stream in non-blocking mode and close on exec.
     pub(crate) fn new_impl(fd: OwnedFd) -> std::io::Result<Self> {
-        AsyncFd::new(fd).map(|inner| Self {
-            socket: UnixStreamSocket { inner },
-            inbound_fds: Default::default(),
-            outbound_fds: Default::default(),
-        })
+        // SAFETY: File is is open and owned for the duration of AsyncFd.
+        unsafe { AsyncFd::register(fd) }
+            .map(|inner| Self {
+                socket: UnixStreamSocket { inner },
+                inbound_fds: Default::default(),
+                outbound_fds: Default::default(),
+            })
+            .map_err(|err| err.into_parts().1)
     }
 }
 
