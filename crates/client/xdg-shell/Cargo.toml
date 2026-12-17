@@ -5,6 +5,7 @@ description = "Cosplay client handles for the XDG Shell Wayland protocol."
 keywords = ["client", "cosplay", "wayland", "xdg-shell"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

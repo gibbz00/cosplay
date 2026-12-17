@@ -5,6 +5,7 @@ description = "Cosplay sans-io traits for passing file descriptors."
 keywords = ["cosplay", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

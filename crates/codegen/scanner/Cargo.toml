@@ -5,6 +5,7 @@ description = "CLI for invoking cosplay-xml and cosplay-generator."
 keywords = ["codegen", "cosplay", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

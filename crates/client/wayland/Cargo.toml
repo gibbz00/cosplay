@@ -5,6 +5,7 @@ description = "Cosplay client handles for the core Wayland protocol."
 keywords = ["client", "cosplay", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

@@ -5,6 +5,7 @@ description = "Generator agnostic deserializer of Wayland XML protocol definitio
 keywords = ["cosplay", "wayland", "xml"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

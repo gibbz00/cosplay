@@ -5,6 +5,7 @@ description = "Turn Wayland XML protocol definitions into cosplay-codec implemen
 keywords = ["codegen", "cosplay", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

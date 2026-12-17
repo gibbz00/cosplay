@@ -5,6 +5,7 @@ description = "Cosplay sans-io wire format implementation."
 keywords = ["codec", "cosplay", "protocol", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true

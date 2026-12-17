@@ -5,6 +5,7 @@ description = "Cosplay unix socket wrappers."
 keywords = ["cosplay", "protocol", "wayland"]
 
 authors.workspace = true
+categories.workspace = true
 edition.workspace = true
 exclude.workspace = true
 license.workspace = true
