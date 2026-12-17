@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-protocols-wayland"
 
+description = "cosplay-scanner generated crate for the core Wayland protocol."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

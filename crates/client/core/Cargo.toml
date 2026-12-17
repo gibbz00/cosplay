@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-client-core"
 
+description = "Cosplay client runtime and base object handles."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-xml"
 
+description = "Generator agnostic deserializer of Wayland XML protocol definitions."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

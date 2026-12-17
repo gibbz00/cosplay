@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-ancillary"
 
+description = "Cosplay sans-io traits for passing file descriptors."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

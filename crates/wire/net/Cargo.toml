@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-net"
 
+description = "Cosplay unix socket wrappers."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

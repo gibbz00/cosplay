@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-agent"
 
+description = "Common items shared between cosplay client and server crates."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

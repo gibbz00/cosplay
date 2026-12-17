@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-generator"
 
+description = "Turn Wayland XML protocol definitions into cosplay-codec implementations."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

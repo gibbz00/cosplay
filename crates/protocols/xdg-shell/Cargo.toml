@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-protocols-xdg-shell"
 
+description = "cosplay-scanner generated crate for the XDG Shell Wayland protocol."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

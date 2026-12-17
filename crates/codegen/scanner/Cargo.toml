@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-scanner"
 
+description = "CLI for invoking cosplay-xml and cosplay-generator."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

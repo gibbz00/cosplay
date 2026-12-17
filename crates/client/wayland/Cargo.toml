@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-client-wayland"
 
+description = "Cosplay client handles for the core Wayland protocol."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

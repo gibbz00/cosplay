@@ -1,6 +1,8 @@
 [package]
 name = "cosplay-client-xdg-shell"
 
+description = "Cosplay client handles for the XDG Shell Wayland protocol."
+
 authors.workspace = true
 edition.workspace = true
 exclude.workspace = true

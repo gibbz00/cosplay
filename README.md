@@ -50,7 +50,7 @@ crates
 │   ├── codec - Sans-IO wire format implementation. Serialize and desiralize messages into Rust structs.
 │   └── net - Unix socket wrappers implementing the ancillary traits.
 ├── codegen
-│   ├── xml - Generator agnostic deserializer of wayland XML protocol definitions.
+│   ├── xml - Generator agnostic deserializer of Wayland XML protocol definitions.
 │   ├── generator - Source code generator of cosplay-codec implementations using parsed XML definitions.
 │   └── scanner - CLI utility combining cosplay-xml and cosplay-generator.
 ├── protocols
