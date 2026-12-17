@@ -2,6 +2,7 @@
 name = "cosplay-protocols-wayland"
 
 description = "cosplay-scanner generated crate for the core Wayland protocol."
+keywords = ["codegen", "cosplay", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

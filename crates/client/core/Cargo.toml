@@ -2,6 +2,7 @@
 name = "cosplay-client-core"
 
 description = "Cosplay client runtime and base object handles."
+keywords = ["client", "cosplay", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

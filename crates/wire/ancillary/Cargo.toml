@@ -2,6 +2,7 @@
 name = "cosplay-ancillary"
 
 description = "Cosplay sans-io traits for passing file descriptors."
+keywords = ["cosplay", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

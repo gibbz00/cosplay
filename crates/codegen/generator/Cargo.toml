@@ -2,6 +2,7 @@
 name = "cosplay-generator"
 
 description = "Turn Wayland XML protocol definitions into cosplay-codec implementations."
+keywords = ["codegen", "cosplay", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

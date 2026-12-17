@@ -2,6 +2,7 @@
 name = "cosplay-client-wayland"
 
 description = "Cosplay client handles for the core Wayland protocol."
+keywords = ["client", "cosplay", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

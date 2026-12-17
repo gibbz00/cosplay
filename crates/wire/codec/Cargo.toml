@@ -2,6 +2,7 @@
 name = "cosplay-codec"
 
 description = "Cosplay sans-io wire format implementation."
+keywords = ["codec", "cosplay", "protocol", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

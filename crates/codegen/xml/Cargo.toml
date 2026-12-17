@@ -2,6 +2,7 @@
 name = "cosplay-xml"
 
 description = "Generator agnostic deserializer of Wayland XML protocol definitions."
+keywords = ["cosplay", "wayland", "xml"]
 
 authors.workspace = true
 edition.workspace = true

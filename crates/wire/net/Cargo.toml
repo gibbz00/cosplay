@@ -2,6 +2,7 @@
 name = "cosplay-net"
 
 description = "Cosplay unix socket wrappers."
+keywords = ["cosplay", "protocol", "wayland"]
 
 authors.workspace = true
 edition.workspace = true

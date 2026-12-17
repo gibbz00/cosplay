@@ -2,6 +2,7 @@
 name = "cosplay-client-xdg-shell"
 
 description = "Cosplay client handles for the XDG Shell Wayland protocol."
+keywords = ["client", "cosplay", "wayland", "xdg-shell"]
 
 authors.workspace = true
 edition.workspace = true
