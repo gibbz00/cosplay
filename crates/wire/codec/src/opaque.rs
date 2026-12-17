@@ -9,6 +9,7 @@ pub struct OpaqueFrame {
     pub(crate) argument_buffer: BytesMut,
 }
 
+/// Encoder used within [`WaylandMessageSink`](crate::WaylandMessageSink).
 #[derive(Default)]
 pub struct OpaqueFrameEncoder {
     __priv: (),
