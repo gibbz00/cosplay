@@ -1,0 +1,20 @@
+[package]
+name = "cosplay-protocols-linux-dmabuf"
+
+description = "cosplay-scanner generated crate for the Linux DMA-BUF Wayland protocol."
+keywords = ["codegen", "cosplay", "dma-buf", "wayland"]
+
+authors.workspace = true
+categories.workspace = true
+edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[lints]
+
+[dependencies]
+cosplay-codec.workspace = true
+cosplay-protocols-wayland.workspace = true
