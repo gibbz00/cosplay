@@ -27,6 +27,7 @@ jobs:
           --package cosplay-xml
           --package cosplay-protocols-wayland
           --package cosplay-protocols-xdg-shell
+          --package cosplay-protocols-linux-dmabuf
           --package cosplay-agent
           --package cosplay-client-core
           --package cosplay-client-wayland

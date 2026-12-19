@@ -241,6 +241,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosplay-protocols-linux-dmabuf"
+version = "0.0.1"
+dependencies = [
+ "cosplay-codec",
+ "cosplay-protocols-wayland",
+]
+
+[[package]]
 name = "cosplay-protocols-wayland"
 version = "0.0.1"
 dependencies = [
