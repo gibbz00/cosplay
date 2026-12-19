@@ -1,4 +1,6 @@
 coverage:
+  ignore:
+    - crates/protocols
   status:
     project:
       default:
