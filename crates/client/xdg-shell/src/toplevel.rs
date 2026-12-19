@@ -20,10 +20,10 @@ use crate::*;
 ///
 /// Created from [`WmBaseHandle::create_toplevel`].
 pub struct ToplevelHandle<S> {
-    wayland_surface: SurfaceHandle<S>,
     // NB: Field order matters! xdg_toplevel needs to be dropped before xdg_surface.
     toplevel: ScopedObjectHandle<XdgToplevel>,
     xdg_surface: ScopedObjectHandle<XdgSurface>,
+    wayland_surface: SurfaceHandle<S>,
 }
 
 impl<S> AsRef<SurfaceHandle<S>> for ToplevelHandle<S> {
@@ -366,9 +366,9 @@ mod tests {
 
         drop(toplevel_handle);
 
-        driver.assert_outbound_request::<wl_surface::Destroy>(wayland_surface_id);
         driver.assert_outbound_request::<xdg_toplevel::Destroy>(toplevel_id);
         driver.assert_outbound_request::<xdg_surface::Destroy>(xdg_surface_id);
+        driver.assert_outbound_request::<wl_surface::Destroy>(wayland_surface_id);
     }
 
     #[test]
