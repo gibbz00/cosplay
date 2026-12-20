@@ -1,0 +1,30 @@
+[package]
+name = "cosplay-client-linux-dmabuf"
+
+description = "Cosplay client handles for the Linux DMA-BUF Wayland protocol."
+keywords = ["client", "cosplay", "linux-dmabuf", "wayland"]
+
+authors.workspace = true
+categories.workspace = true
+edition.workspace = true
+exclude.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cosplay-client-core.workspace = true
+cosplay-client-wayland.workspace = true
+cosplay-protocols-linux-dmabuf.workspace = true
+
+rustix = { workspace = true, features = ["mm"] }
+thiserror.workspace = true
+tracing.workspace = true
+
+
+[dev-dependencies]
+cosplay-client-core = { workspace = true, features = ["test-driver"] }

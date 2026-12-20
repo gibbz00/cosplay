@@ -33,6 +33,13 @@ impl<I> ObjectHandle<I> {
         self.request.id
     }
 
+    /// Return the version of object instance.
+    ///
+    /// This will be less than or equal to the interface version.
+    pub fn resolved_version(&self) -> u32 {
+        self.request.resolved_version
+    }
+
     /// Get the request part of the object handle.
     pub fn request(&self) -> &RequestHandle<I> {
         &self.request

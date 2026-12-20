@@ -245,7 +245,7 @@ mod tests {
                 rustix::fs::ftruncate(&fd, str.len() as u64).unwrap();
 
                 unsafe {
-                    // SAFETY: passed pointer is not null
+                    // SAFETY: Passed pointer is null and therefore guaranteed to be aligned.
                     let mem_ptr = rustix::mm::mmap(
                         std::ptr::null_mut(),
                         str.len(),

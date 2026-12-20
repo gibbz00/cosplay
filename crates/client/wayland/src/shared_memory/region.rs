@@ -23,7 +23,7 @@ impl Drop for ShmPointer {
         let munmap_result = unsafe { rustix::mm::munmap(self.ptr, self.len) };
 
         if let Err(error_number) = munmap_result {
-            tracing::error!(kind = %error_number.kind(), "`rustix::mm::munmap returned an unhandled error.`")
+            tracing::error!(kind = %error_number.kind(), "`rustix::mm::munmap` returned an unhandled error.")
         }
     }
 }
