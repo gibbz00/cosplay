@@ -32,3 +32,4 @@ jobs:
           --package cosplay-client-core
           --package cosplay-client-wayland
           --package cosplay-client-xdg-shell
+          --package cosplay-client-linux-dmabuf

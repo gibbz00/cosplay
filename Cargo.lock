@@ -161,6 +161,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosplay-client-linux-dmabuf"
+version = "0.0.1"
+dependencies = [
+ "cosplay-client-core",
+ "cosplay-client-wayland",
+ "cosplay-protocols-linux-dmabuf",
+ "rustix",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "cosplay-client-wayland"
 version = "0.0.1"
 dependencies = [

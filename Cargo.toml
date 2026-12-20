@@ -28,11 +28,13 @@ cosplay-net = { version = "0", path = "./crates/wire/net" }
 cosplay-generator = { version = "0", path = "./crates/codegen/generator" }
 cosplay-xml = { version = "0", path = "./crates/codegen/xml" }
 # Protocols
+cosplay-protocols-linux-dmabuf = { version = "0", path = "./crates/protocols/linux-dmabuf" }
 cosplay-protocols-wayland = { version = "0", path = "./crates/protocols/wayland" }
 cosplay-protocols-xdg-shell = { version = "0", path = "./crates/protocols/xdg-shell" }
 # Agent
 cosplay-agent = { version = "0", path = "./crates/agent" }
 cosplay-client-core = { version = "0", path = "./crates/client/core" }
+cosplay-client-linux-dmabuf = { version = "0", path = "./crates/client/linux-dmabuf" }
 cosplay-client-wayland = { version = "0", path = "./crates/client/wayland" }
 cosplay-client-xdg-shell = { version = "0", path = "./crates/client/xdg-shell" }
 
