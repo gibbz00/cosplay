@@ -70,37 +70,22 @@ impl<I> RequestHandle<I> {
         self.init_subobject_with_version(subobject_version, create_request)
     }
 
-    pub(crate) fn init_subobject_with_version<M: Message<Interface = I> + EncodeMessage, J: Interface + FdMessageHint<Event>>(
-        &self,
-        resolved_version: u32,
-        create_request: impl FnOnce(ObjectId<J>) -> M,
-    ) -> Result<ObjectHandle<J>, RequestError> {
-        let new_id = self.id_retriever.try_next().ok_or(RequestError::NoIdAvailable)?;
-
-        tracing::trace!(parent_id = self.id.inner(), %new_id, "Creating a new subject.");
-
+    /// Only for when an object has been created by the server, but where it remains to be
+    /// registered with the mediator.
+    pub fn register_object<J: Interface + FdMessageHint<Event>>(&self, id: ObjectId<J>, resolved_version: u32) -> Option<ObjectHandle<J>> {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-
-        // NOTE: Send register object to mediator **before** sending the request
-        // over the request queue in order to avoid having a data race in which
-        // the mediator drops unmapped events.
-
-        // IMPROVEMENT: Return id to pool if send to mediator or request queue fails?
-        // However, there isn't much to do anyways if either channel is closed...
 
         self.mediator_tx
             .send(MediatorMessage::Register {
-                object_id: new_id,
+                object_id: id.as_opaque(),
                 interface_name: J::NAME,
                 fd_resolver: J::resolver(),
                 object_handle_tx: tx,
             })
-            .map_err(|_| RequestError::MediatorDown)?;
-
-        self.enqueue(create_request(ObjectId::new(new_id)))?;
+            .ok()?;
 
         let request_handle = RequestHandle {
-            id: ObjectId::new(new_id),
+            id,
             resolved_version,
             id_retriever: self.id_retriever.clone(),
             mediator_tx: self.mediator_tx.clone(),
@@ -110,6 +95,29 @@ impl<I> RequestHandle<I> {
         let event_handle = EventHandle { inbound_rx: rx, interface_marker: PhantomData };
 
         let object_handle = ObjectHandle { request: request_handle, event: event_handle };
+
+        Some(object_handle)
+    }
+
+    pub(crate) fn init_subobject_with_version<M: Message<Interface = I> + EncodeMessage, J: Interface + FdMessageHint<Event>>(
+        &self,
+        resolved_version: u32,
+        create_request: impl FnOnce(ObjectId<J>) -> M,
+    ) -> Result<ObjectHandle<J>, RequestError> {
+        let new_id = self.id_retriever.try_next().ok_or(RequestError::NoIdAvailable)?;
+
+        tracing::trace!(parent_id = self.id.inner(), %new_id, "Creating a new subject.");
+
+        let new_id = ObjectId::new(new_id);
+
+        // NOTE: Send register object to mediator **before** sending the request
+        // over the request queue in order to avoid having a data race in which
+        // the mediator drops unmapped events.
+        let object_handle = self.register_object(new_id, resolved_version).ok_or(RequestError::MediatorDown)?;
+
+        // IMPROVEMENT: Return id to pool if send to mediator or request queue fails?
+        // However, there isn't much to do anyways if either channel is closed...
+        self.enqueue(create_request(new_id))?;
 
         Ok(object_handle)
     }
