@@ -61,7 +61,7 @@ pub enum FeedbackFrameError {
     FormatTableCreate(#[from] FormatTableError),
     #[error("Failed extends tranche format set.")]
     TrancheFormatAppend(#[from] TrancheFormatsAppendError),
-    #[error("device array size invalid, got {0}, expected {DEV_T_SIZE}")]
+    #[error("Device array size invalid, got {0}, expected {DEV_T_SIZE}.")]
     InvalidDeviceLength(usize),
     #[error("Only one main device may be specified")]
     DuplicateMainDevice,

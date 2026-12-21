@@ -19,3 +19,6 @@ pub use feedback::{FeedbackFrame, FeedbackFrameError, LinuxDmaBufFeedback};
 mod format_table;
 pub(crate) use format_table::FormatTable;
 pub use format_table::{FormatTableError, TrancheFormats, TrancheFormatsAppendError};
+
+pub mod params;
+pub(crate) use params::{LinuxDmaBufParams, Pending};

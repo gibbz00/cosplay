@@ -72,6 +72,8 @@ impl<I> RequestHandle<I> {
 
     /// Only for when an object has been created by the server, but where it remains to be
     /// registered with the mediator.
+    ///
+    /// Returns `None` if the mediator channel is closed.
     pub fn register_object<J: Interface + FdMessageHint<Event>>(&self, id: ObjectId<J>, resolved_version: u32) -> Option<ObjectHandle<J>> {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
 

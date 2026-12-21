@@ -168,6 +168,7 @@ dependencies = [
  "cosplay-client-wayland",
  "cosplay-codec",
  "cosplay-protocols-linux-dmabuf",
+ "cosplay-protocols-wayland",
  "rustix",
  "thiserror",
  "tokio",

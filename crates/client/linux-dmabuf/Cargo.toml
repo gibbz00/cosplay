@@ -17,9 +17,13 @@ version.workspace = true
 workspace = true
 
 [dependencies]
+cosplay-codec.workspace = true
+
+cosplay-protocols-linux-dmabuf.workspace = true
+cosplay-protocols-wayland.workspace = true
+
 cosplay-client-core.workspace = true
 cosplay-client-wayland.workspace = true
-cosplay-protocols-linux-dmabuf.workspace = true
 
 rustix = { workspace = true, features = ["mm"] }
 thiserror.workspace = true
