@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{self};
 
+#[derive(Debug)]
 pub(crate) struct FormatTable {
     ptr: *mut [Cell],
     original_len: usize,
@@ -97,12 +98,9 @@ impl FormatTable {
         for chunk in chunks {
             let index = u16::from_ne_bytes(*chunk);
 
-            let cell = self
+            let (format, modifier) = self
                 .get(index)
                 .ok_or(TrancheFormatsAppendError::IndexOutOfBounds(index, self.ptr.len()))?;
-
-            let format = cell.format;
-            let modifier = cell.modifier;
 
             // "Compositors must not send duplicate format + modifier
             // pairs within the same tranche..."
@@ -114,13 +112,13 @@ impl FormatTable {
         Ok(())
     }
 
-    fn get(&self, index: u16) -> Option<&Cell> {
+    fn get(&self, index: u16) -> Option<(u32, u64)> {
         // SAFETY: Pointer is:
         // * Not null.
         // * Aligned.
         // * Not concurrently accessed by compositor: "Compositors are not allowed to mutate the
         //   table file contents once this [format_table] event has been sent."
-        unsafe { &*self.ptr }.get(index as usize)
+        unsafe { &*self.ptr }.get(index as usize).map(|cell| (cell.format, cell.modifier))
     }
 }
 
@@ -144,6 +142,11 @@ impl Drop for FormatTable {
 
 #[cfg(test)]
 mod tests {
+    use std::{assert_matches, os::fd::OwnedFd, sync::Arc};
+
+    use rustix::mm::{MapFlags, ProtFlags};
+    use zwp_linux_dmabuf_feedback_v1::{FormatTable as ProtocolFormatTable, TrancheFormats as ProtocolTrancheFormats};
+
     use super::*;
 
     #[test]
@@ -151,49 +154,203 @@ mod tests {
         assert_eq!(16, std::mem::size_of::<Cell>())
     }
 
-    // --- Table
-
     #[test]
     fn zero_length_error() {
-        todo!()
+        let err = FormatTable::from_arg(ProtocolFormatTable { fd: create_fd(), size: 0 }).unwrap_err();
+        assert_matches!(err, FormatTableError::ZeroLength);
     }
 
     #[test]
     fn invalid_length_error() {
-        // not divisible by sixteen
-        todo!()
-    }
+        let fd = create_fd();
 
-    #[test]
-    fn unmap_on_drop() {
-        todo!()
-    }
+        let err = FormatTable::from_arg(ProtocolFormatTable { fd: fd.clone(), size: 15 }).unwrap_err();
+        assert_matches!(err, FormatTableError::InvalidLength(15));
 
-    #[test]
-    fn get_out_of_bounds_error() {
-        todo!()
+        let err = FormatTable::from_arg(ProtocolFormatTable { fd, size: 31 }).unwrap_err();
+        assert_matches!(err, FormatTableError::InvalidLength(31));
     }
 
     #[test]
     fn get_ok() {
-        todo!()
+        let table = prepare_table([(1, 0), (0, 2), (1, 3)]);
+
+        assert_eq!((1, 0), table.get(0).unwrap());
+        assert_ne!((0, 1), table.get(1).unwrap());
+        assert_eq!((1, 3), table.get(2).unwrap());
     }
 
-    // --- Set
+    #[test]
+    fn get_out_of_bounds_none() {
+        let table = prepare_table([(1, 0), (0, 0), (1, 3)]);
+
+        assert!(table.get(0).is_some());
+        assert!(table.get(2).is_some());
+        assert!(table.get(3).is_none());
+    }
+
+    #[test]
+    fn unmap_on_drop() {
+        let table = prepare_table([(1, 1)]);
+
+        let ptr = table.ptr;
+        let len = table.original_len;
+
+        let msync = ||
+        // SAFETY: ptr and len are valid.
+        unsafe { rustix::mm::msync(ptr.cast(), len, rustix::mm::MsyncFlags::empty()) };
+
+        assert!(msync().is_ok());
+
+        drop(table);
+
+        // HACK: Give first msync some time to take effect.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+
+        assert!(msync().is_err());
+    }
 
     #[test]
     fn indices_array_len_error() {
-        todo!()
+        let table = prepare_table([(1, 0)]);
+
+        let mut set = HashSet::new();
+
+        let arg = ProtocolTrancheFormats { indices: vec![1, 2, 2] };
+        assert!(!arg.indices.len().is_multiple_of(2));
+
+        let error = table.append_set(&arg, &mut set).unwrap_err();
+
+        assert_matches!(error, TrancheFormatsAppendError::InvalidArrayLength(3))
     }
 
     #[test]
-    fn build_format_map() {
-        // Ok case of combining format table and a index array.
+    fn index_out_of_bounds_error() {
+        let table = prepare_table([(1, 0)]);
+
+        let mut set = HashSet::new();
+
+        let arg = prepare_indices([1]);
+
+        let error = table.append_set(&arg, &mut set).unwrap_err();
+
+        assert_matches!(error, TrancheFormatsAppendError::IndexOutOfBounds(1, 1))
     }
 
     #[test]
-    fn duplicate_pair_error() {
-        // (1, 2) and (1, 1) or (2, 1) (2, 3) is ok,
-        // but not (1,1) and (1,1)
+    fn append_set() {
+        let table = prepare_table([(1, 1), (2, 2), (3, 3)]);
+        let arg = prepare_indices([2, 0]);
+        let mut set = HashSet::new();
+
+        assert!(set.is_empty());
+
+        table.append_set(&arg, &mut set).unwrap();
+
+        assert_eq!(2, set.len());
+        assert!(set.contains(&(1, 1)));
+        assert!(set.contains(&(3, 3)));
+    }
+
+    #[test]
+    fn duplicate_pair_by_value_error() {
+        // Table may contain duplicates.
+        let table = prepare_table([(1, 1), (1, 1)]);
+
+        // Separate indexes but same table value.
+        let arg = prepare_indices([0, 1]);
+
+        let mut set = HashSet::new();
+
+        let error = table.append_set(&arg, &mut set).unwrap_err();
+        assert_matches!(error, TrancheFormatsAppendError::DuplicatePair(1, 1));
+    }
+
+    #[test]
+    fn duplicate_pair_by_index_error() {
+        let table = prepare_table([(1, 1)]);
+
+        // Same index results in same table value.
+        let arg = prepare_indices([0, 0]);
+
+        let mut set = HashSet::new();
+
+        let error = table.append_set(&arg, &mut set).unwrap_err();
+        assert_matches!(error, TrancheFormatsAppendError::DuplicatePair(1, 1));
+    }
+
+    #[test]
+    fn duplicate_pair_must_match_both() {
+        let table = prepare_table([(0, 1), (1, 0), (1, 1)]);
+
+        let arg = prepare_indices([0, 1, 2]);
+
+        let mut set = HashSet::new();
+
+        assert!(table.append_set(&arg, &mut set).is_ok());
+    }
+
+    fn create_fd() -> Arc<OwnedFd> {
+        Arc::new(create_bare_fd())
+    }
+
+    fn create_bare_fd() -> OwnedFd {
+        const FD_NAME: &str = "cosplay-linux-dmabuf-tests";
+        rustix::fs::memfd_create(FD_NAME, rustix::fs::MemfdFlags::CLOEXEC).unwrap()
+    }
+
+    fn prepare_indices(indices: impl IntoIterator<Item = u16>) -> ProtocolTrancheFormats {
+        let indices = indices.into_iter().flat_map(|index| index.to_ne_bytes()).collect();
+        zwp_linux_dmabuf_feedback_v1::TrancheFormats { indices }
+    }
+
+    fn prepare_table(pairs: impl IntoIterator<Item = (u32, u64)>) -> FormatTable {
+        let arg = prepare_arg(pairs);
+        FormatTable::from_arg(arg).unwrap()
+    }
+
+    fn prepare_arg(pairs: impl IntoIterator<Item = (u32, u64)>) -> ProtocolFormatTable {
+        let fd = create_bare_fd();
+
+        let cells = pairs
+            .into_iter()
+            .map(|(format, modifier)| Cell { format, _padding: 0, modifier })
+            .collect::<Vec<_>>();
+
+        let byte_count = cells.len() * std::mem::size_of::<Cell>();
+
+        rustix::fs::ftruncate(&fd, byte_count as u64).unwrap();
+
+        // SAFETY: Passed pointer is null and therefore guaranteed to be aligned.
+        let mem_ptr = unsafe {
+            rustix::mm::mmap(
+                std::ptr::null_mut(),
+                byte_count,
+                ProtFlags::WRITE | ProtFlags::READ,
+                MapFlags::SHARED,
+                &fd,
+                0,
+            )
+        }
+        .unwrap();
+
+        assert!(!mem_ptr.is_null());
+
+        let cells_ptr = cells.as_slice().as_ptr();
+
+        // SAFETY:
+        // - `cells_ptr` is valid for reads of size `byte_count.
+        // - `mem_ptr` is assumed to be valid for writes, namely:
+        //   - Aligned as returned by mmap.
+        //   - Not null as asserted.
+        //   - Contained within one continuous allocation.
+        //   - Shared length with cells slice.
+        //   - Backing memory region and cells slice is not being accessed concurrently.
+        unsafe { std::ptr::copy_nonoverlapping(cells_ptr, mem_ptr.cast(), byte_count) };
+
+        // SAFETY: `mem_ptr` is aligned, exclusively owned, and has a page size of `byte_count`.
+        unsafe { rustix::mm::munmap(mem_ptr, byte_count) }.unwrap();
+
+        ProtocolFormatTable { fd: Arc::new(fd), size: byte_count as u32 }
     }
 }
