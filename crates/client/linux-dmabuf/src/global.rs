@@ -1,4 +1,4 @@
-use cosplay_client_core::{GlobalHandle, ObjectHandle, ScopedObjectHandle};
+use cosplay_client_core::{GlobalHandle, ObjectHandle, RequestError, ScopedObjectHandle};
 use cosplay_client_wayland::compositor::{Empty, SurfaceHandle};
 use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_v1::{self, ZwpLinuxDmabufV1};
 
@@ -21,7 +21,7 @@ impl LinuxDmaBuf {
     ///
     /// Get DMA-BUF requirements for a given surface such that the compositor
     /// can import its contents.
-    pub fn get_surface_feedback(&self, surface: &SurfaceHandle<Empty>) -> Result<LinuxDmaBufFeedback, cosplay_client_core::RequestError> {
+    pub fn get_surface_feedback(&self, surface: &SurfaceHandle<Empty>) -> Result<LinuxDmaBufFeedback, RequestError> {
         self.handle
             .request()
             .init_subobject(|feedback_id| zwp_linux_dmabuf_v1::GetSurfaceFeedback { id: feedback_id, surface: surface.id() })
@@ -32,10 +32,17 @@ impl LinuxDmaBuf {
     ///
     /// For when the compositor does not support per surface feedback.
     /// ([`Self::get_surface_feedback`])
-    pub fn get_default_feedback(&self) -> Result<LinuxDmaBufFeedback, cosplay_client_core::RequestError> {
+    pub fn get_default_feedback(&self) -> Result<LinuxDmaBufFeedback, RequestError> {
         self.handle
             .request()
             .init_subobject(|feedback_id| zwp_linux_dmabuf_v1::GetDefaultFeedback { id: feedback_id })
             .map(LinuxDmaBufFeedback::new)
+    }
+
+    pub fn create_params(&self) -> Result<LinuxDmaBufParams<Pending>, RequestError> {
+        self.handle
+            .request()
+            .init_subobject(|params_id| zwp_linux_dmabuf_v1::CreateParams { params_id })
+            .map(LinuxDmaBufParams::new)
     }
 }
