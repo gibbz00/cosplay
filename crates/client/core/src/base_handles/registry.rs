@@ -35,9 +35,25 @@ pub enum BindError {
     Events(#[from] ObjectEventsError),
 }
 
+/// Returned from [`RegistryHandle::globals`]
+#[derive(Debug)]
+#[allow(missing_docs)]
+pub struct RegistryItem<'a> {
+    pub interface_name: &'a str,
+    pub number_name: u32,
+    pub server_version: u32,
+}
+
 impl RegistryHandle {
     pub(crate) fn new(handle: ObjectHandle<WlRegistry>) -> Self {
         Self { handle, registry_map: Default::default() }
+    }
+
+    /// List all globals which have so far been advertised by the compositor.
+    pub fn globals(&mut self) -> Result<impl Iterator<Item = RegistryItem<'_>>, ObjectEventsError> {
+        self.sync_map()?;
+
+        Ok(self.registry_map.items())
     }
 
     /// Bind to a [`GlobalHandle`] wrapper `H`.
@@ -238,6 +254,16 @@ mod map {
                 .get(I::NAME)
                 .map(|inner| inner.keys().copied().collect())
                 .unwrap_or_default()
+        }
+
+        pub fn items(&self) -> impl Iterator<Item = super::RegistryItem<'_>> {
+            self.inner.iter().flat_map(|(interface_name, value)| {
+                value.iter().map(|(number_name, entry)| super::RegistryItem {
+                    interface_name,
+                    number_name: *number_name,
+                    server_version: entry.server_version,
+                })
+            })
         }
     }
 

@@ -1,0 +1,12 @@
+[package]
+name = "list-globals"
+
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cosplay-client-core.workspace = true
+
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
