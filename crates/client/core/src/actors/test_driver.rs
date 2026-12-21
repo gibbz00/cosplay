@@ -67,20 +67,34 @@ impl TestDriver {
     }
 
     pub fn bind_raw<I: Interface + FdMessageHint<Event>>(&mut self) -> ObjectHandle<I> {
+        self.bind_raw_with_version(I::VERSION)
+    }
+
+    pub fn bind_raw_with_version<I: Interface + FdMessageHint<Event>>(&mut self, version: u32) -> ObjectHandle<I> {
         let handle = self
             .handle
             .request
-            .init_subobject_with_version(I::VERSION, |new_id| Bind {
+            .init_subobject_with_version(version, |new_id| Bind {
                 name: 1,
                 id: OpaqueNewObjectId {
                     interface_name: I::NAME.to_string(),
-                    interface_version: I::VERSION,
+                    interface_version: version,
                     object_id: OpaqueObjectId::new(new_id.inner()),
                 },
             })
             .unwrap();
 
         // Register subobject.
+        self.tick_mediator();
+
+        // Drain request for upcoming is_empty() assertions to work.
+        self.request_queue_rx.try_recv().expect("No request sent for subobject creation.");
+
+        handle
+    }
+
+    /// Handle any new mediator events. Notably inbound map registration.
+    pub fn tick_mediator(&mut self) {
         let mediator_event = self
             .mediator_rx
             .try_recv()
@@ -91,11 +105,6 @@ impl TestDriver {
                 self.inbound_map.insert(object_id, object_handle_tx);
             }
         }
-
-        // Drain request upcoming is_empty() asserstions to work.
-        self.request_queue_rx.try_recv().expect("No request sent for subobject creation.");
-
-        handle
     }
 
     pub fn bind_global<H: GlobalHandle>(&mut self) -> H

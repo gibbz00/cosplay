@@ -28,3 +28,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 cosplay-client-core = { workspace = true, features = ["test-driver"] }
+cosplay-codec.workspace = true
+
+tokio = { workspace = true, features = ["macros", "rt"] }
