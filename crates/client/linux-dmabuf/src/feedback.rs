@@ -30,6 +30,7 @@ struct TrancheBuffer {
 }
 
 /// Returned from [`LinuxDmaBufFeedback::get_all`].
+#[derive(Debug, PartialEq)]
 pub struct FeedbackFrame {
     /// See [`MainDevice`].
     ///
@@ -40,6 +41,7 @@ pub struct FeedbackFrame {
 }
 
 /// Part of [`FeedbackFrame::tranches`].
+#[derive(Debug, PartialEq)]
 pub struct TrancheFrame {
     pub device: TrancheTargetDevice,
     pub flag: TrancheFlag,
@@ -77,7 +79,7 @@ pub enum FeedbackFrameError {
     MissingFormatTable,
     #[error("Missing at least one tranche with the sampling flag set.")]
     NoSamplingTranche,
-    #[error("Duplicate format + modifier pair found across tranches of equal device and flags. (Index {0} and {1})")]
+    #[error("Duplicate format + modifier pair found across tranches of equal device and flags. (Tranche index {0} and {1})")]
     CrossDuplicateFormat(usize, usize),
 }
 
@@ -123,15 +125,11 @@ impl LinuxDmaBufFeedback {
                 }
                 ZwpLinuxDmabufFeedbackV1Event::MainDevice(main_device) => {
                     // "There is exactly one main device."
-                    if self.feedback_buffer.current_tranche.is_some() || !self.feedback_buffer.finished_tranches.is_empty() {
+                    if self.feedback_buffer.main_device.is_some() {
                         return Err(FeedbackFrameError::DuplicateMainDevice);
                     }
 
-                    self.feedback_buffer.current_tranche = Some(TrancheBuffer {
-                        device: TrancheTargetDevice { device: main_device.device },
-                        flag: None,
-                        format: Default::default(),
-                    });
+                    self.feedback_buffer.main_device = Some(TrancheTargetDevice { device: main_device.device });
                 }
                 ZwpLinuxDmabufFeedbackV1Event::TrancheTargetDevice(device) => {
                     // "There is exactly one target device per tranche."
@@ -238,15 +236,15 @@ impl LinuxDmaBufFeedback {
 // different tranches with the same target device and flags."
 fn assert_no_duplicates(tranches: &[TrancheFrame]) -> Result<(), FeedbackFrameError> {
     // Overkill to pull itertools just for one usage of `cartesian_product()`.
-    for (a_index, a_value) in tranches.iter().enumerate() {
-        for (b_index, b_value) in tranches.iter().enumerate() {
+    for (a_index, a_tranche) in tranches.iter().enumerate() {
+        for (b_index, b_tranche) in tranches.iter().enumerate() {
             if a_index == b_index {
                 continue;
             }
 
-            if a_value.flag == b_value.flag && a_value.device == b_value.device {
-                for a_pair in &a_value.format {
-                    if b_value.format.contains(a_pair) {
+            if a_tranche.flag == b_tranche.flag && a_tranche.device == b_tranche.device {
+                for a_pair in &a_tranche.format {
+                    if b_tranche.format.contains(a_pair) {
                         return Err(FeedbackFrameError::CrossDuplicateFormat(a_index, b_index));
                     }
                 }
@@ -259,90 +257,540 @@ fn assert_no_duplicates(tranches: &[TrancheFrame]) -> Result<(), FeedbackFrameEr
 
 #[cfg(test)]
 mod tests {
+    use std::{assert_matches, collections::HashSet, time::Duration};
+
+    use cosplay_client_core::TestDriver;
+    use cosplay_codec::{EncodeMessage, Interface, Message};
+    use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{self, MainDevice, TrancheDone, TrancheFlags};
+
     use super::*;
 
-    #[test]
-    fn get_all() {
-        // non-error case
+    fn mock_device() -> TrancheTargetDevice {
+        TrancheTargetDevice { device: b"some_device".to_vec() }
+    }
+
+    fn mock_device_other() -> TrancheTargetDevice {
+        TrancheTargetDevice { device: b"other_device".to_vec() }
+    }
+
+    fn mock_flags() -> TrancheFlags {
+        TrancheFlags { flags: TrancheFlag::SAMPLING.into() }
+    }
+
+    fn mock_flags_other() -> TrancheFlags {
+        TrancheFlags { flags: TrancheFlag::SCANOUT.into() }
+    }
+
+    fn mock_format_table() -> zwp_linux_dmabuf_feedback_v1::FormatTable {
+        format_table::test_utils::create_format_table([(1, 1)])
+    }
+
+    fn mock_format_indices() -> zwp_linux_dmabuf_feedback_v1::TrancheFormats {
+        format_table::test_utils::create_formats_indices([0])
+    }
+
+    struct FeedbackDriver {
+        inner: TestDriver,
+        handle: LinuxDmaBufFeedback,
+    }
+
+    impl FeedbackDriver {
+        fn new() -> Self {
+            Self::new_with_version(ZwpLinuxDmabufFeedbackV1::VERSION)
+        }
+
+        fn new_with_version(version: u32) -> Self {
+            let mut driver = TestDriver::new();
+
+            let raw_handle = driver.bind_raw_with_version::<zwp_linux_dmabuf_feedback_v1::ZwpLinuxDmabufFeedbackV1>(version);
+
+            let handle = LinuxDmaBufFeedback::new(raw_handle);
+
+            Self { inner: driver, handle }
+        }
+
+        fn send<M: Message<Interface = ZwpLinuxDmabufFeedbackV1> + EncodeMessage>(&self, message: M) {
+            let id = self.handle.handle.id();
+            self.inner.send_event(id, message);
+        }
+    }
+
+    #[tokio::test]
+    async fn get_tranche_singular() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(format_table::test_utils::create_format_table([(1, 1), (2, 2)]));
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([1]));
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let frame = driver.handle.get_all().await.unwrap();
+
+        let expected = FeedbackFrame {
+            main_device: None,
+            tranches: vec![TrancheFrame {
+                device: mock_device(),
+                flag: TrancheFlag::SAMPLING,
+                format: HashSet::from_iter([(2, 2)]),
+            }],
+        };
+
+        assert_eq!(expected, frame);
+    }
+
+    #[tokio::test]
+    async fn get_tranche_multiple() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(format_table::test_utils::create_format_table([(1, 1), (2, 2)]));
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([0]));
+        driver.send(TrancheDone);
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([1]));
+        driver.send(TrancheDone);
+
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let frame = driver.handle.get_all().await.unwrap();
+
+        let expected = FeedbackFrame {
+            main_device: None,
+            tranches: vec![
+                TrancheFrame {
+                    device: mock_device(),
+                    flag: TrancheFlag::SAMPLING,
+                    format: HashSet::from_iter([(1, 1)]),
+                },
+                TrancheFrame {
+                    device: mock_device(),
+                    flag: TrancheFlag::SAMPLING,
+                    format: HashSet::from_iter([(2, 2)]),
+                },
+            ],
+        };
+
+        assert_eq!(expected, frame);
+    }
+
+    #[tokio::test]
+    async fn reuse_handle() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        driver.handle.get_all().await.unwrap();
+
+        driver.send(format_table::test_utils::create_format_table([(2, 2), (3, 3)]));
+        driver.send(mock_device_other());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([1]));
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let frame = driver.handle.get_all().await.unwrap();
+
+        let expected = FeedbackFrame {
+            main_device: None,
+            tranches: vec![TrancheFrame {
+                device: mock_device_other(),
+                flag: TrancheFlag::SAMPLING,
+                format: HashSet::from_iter([(3, 3)]),
+            }],
+        };
+
+        assert_eq!(expected, frame);
+    }
+
+    #[tokio::test]
+    async fn multiple_formats_are_appended() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(format_table::test_utils::create_format_table([(1, 1), (2, 2)]));
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([0]));
+        driver.send(format_table::test_utils::create_formats_indices([1]));
+        driver.send(TrancheDone);
+
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let frame = driver.handle.get_all().await.unwrap();
+
+        let expected = FeedbackFrame {
+            main_device: None,
+            tranches: vec![TrancheFrame {
+                device: mock_device(),
+                flag: TrancheFlag::SAMPLING,
+                format: HashSet::from_iter([(1, 1), (2, 2)]),
+            }],
+        };
+
+        assert_eq!(expected, frame);
+    }
+
+    #[tokio::test]
+    async fn format_append_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(mock_format_indices());
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(
+            error,
+            FeedbackFrameError::TrancheFormatAppend(TrancheFormatsAppendError::DuplicatePair(_, _))
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_safety() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+
+        let timeout = tokio::time::timeout(Duration::from_millis(10), driver.handle.get_all()).await;
+        assert!(timeout.is_err());
+
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let frame = driver.handle.get_all().await.unwrap();
+
+        let expected = FeedbackFrame {
+            main_device: None,
+            tranches: vec![TrancheFrame {
+                device: mock_device(),
+                flag: TrancheFlag::SAMPLING,
+                format: HashSet::from_iter([(1, 1)]),
+            }],
+        };
+
+        assert_eq!(expected, frame);
+    }
+
+    #[tokio::test]
+    async fn empty_flags_after_version_five_error() {
+        let mut driver = FeedbackDriver::new_with_version(6);
+
+        seed_empty(&mut driver);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+        assert_matches!(error, FeedbackFrameError::EmptyTrancheFlags);
+    }
+
+    #[tokio::test]
+    async fn empty_flags_before_version_six_ok() {
+        let mut driver = FeedbackDriver::new_with_version(5);
+
+        seed_empty(&mut driver);
+
+        let result = driver.handle.get_all().await;
+        assert!(result.is_ok());
+    }
+
+    fn seed_empty(driver: &mut FeedbackDriver) {
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+    }
+
+    #[tokio::test]
+    async fn no_sampling_tranch_after_version_five_error() {
+        let mut driver = FeedbackDriver::new_with_version(6);
+
+        seed_no_sampling(&mut driver);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::NoSamplingTranche);
+    }
+
+    #[tokio::test]
+    async fn no_sampling_tranch_before_version_six_ok() {
+        let mut driver = FeedbackDriver::new_with_version(5);
+
+        seed_no_sampling(&mut driver);
+
+        let result = driver.handle.get_all().await;
+
+        assert!(result.is_ok());
+    }
+
+    fn seed_no_sampling(driver: &mut FeedbackDriver) {
+        driver.send(format_table::test_utils::create_format_table([(1, 1)]));
+        driver.send(mock_device());
+        driver.send(TrancheFlags { flags: TrancheFlag::SCANOUT.into() });
+        driver.send(format_table::test_utils::create_formats_indices([0]));
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+    }
+
+    #[tokio::test]
+    async fn tranche_event_without_start_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(format_table::test_utils::create_format_table([(1, 1)]));
+        driver.send(mock_flags());
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::NoTrancheStart);
+    }
+
+    #[tokio::test]
+    async fn missing_format_table_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(format_table::test_utils::create_formats_indices([0]));
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::MissingFormatTable);
+    }
+
+    #[tokio::test]
+    async fn missing_tranche_format_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(TrancheDone);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::MissingTrancheFormat);
+    }
+
+    #[tokio::test]
+    async fn tranche_done_twice_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+        driver.send(TrancheDone);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::NoTrancheStart);
+    }
+
+    #[tokio::test]
+    async fn duplicate_tranche_flags_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_flags());
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::DuplicateTrancheFlags);
+    }
+
+    #[tokio::test]
+    async fn get_tranche_with_main_device() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(MainDevice { device: mock_device().device });
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let main_device = driver.handle.get_all().await.unwrap().main_device.unwrap();
+
+        assert_eq!(mock_device(), main_device);
+    }
+
+    #[tokio::test]
+    async fn duplicate_main_device_error() {
+        let mut driver = FeedbackDriver::new();
+
+        let main_device = MainDevice { device: mock_device().device };
+
+        driver.send(mock_format_table());
+        driver.send(main_device.clone());
+        driver.send(main_device);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::DuplicateMainDevice);
+    }
+
+    #[tokio::test]
+    async fn missing_main_device_tranche_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(MainDevice { device: mock_device().device });
+        driver.send(mock_device_other());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::MissingMainDeviceTranche);
+    }
+
+    #[tokio::test]
+    async fn target_device_before_prior_tranch_done_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_device());
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::TrancheNotDoneForStart);
+    }
+
+    #[tokio::test]
+    async fn feedback_done_before_tranch_done_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::TrancheNotDoneForFeedback);
+    }
+
+    #[tokio::test]
+    async fn cross_tranche_not_duplicate_device_ok() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(mock_device_other());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let result = driver.handle.get_all().await;
+
+        assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cross_tranche_not_duplicate_flags_ok() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(mock_device());
+        driver.send(mock_flags_other());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let result = driver.handle.get_all().await;
+
+        assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cross_tranche_duplicate_pair_error() {
+        let mut driver = FeedbackDriver::new();
+
+        driver.send(mock_format_table());
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(mock_device());
+        driver.send(mock_flags());
+        driver.send(mock_format_indices());
+        driver.send(TrancheDone);
+
+        driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+
+        let error = driver.handle.get_all().await.unwrap_err();
+
+        assert_matches!(error, FeedbackFrameError::CrossDuplicateFormat(0, 1));
     }
 
     #[test]
-    fn empty_flags_after_version_five_error() {
-        todo!()
-    }
+    fn cross_tranche_duplicate() {
+        assert!(is_duplicate([(0, 0)], [(0, 0)]));
+        assert!(is_duplicate([(0, 0), (1, 1)], [(1, 1)]));
+        assert!(is_duplicate([(1, 1)], [(0, 0), (1, 1)]));
 
-    #[test]
-    fn empty_flags_before_version_six_ok() {
-        todo!()
-    }
+        // different format
+        assert!(!is_duplicate([(1, 0)], [(0, 0)]));
+        assert!(!is_duplicate([(0, 0)], [(1, 0)]));
 
-    #[test]
-    fn no_sampling_tranch_after_version_five_error() {
-        todo!()
-    }
+        // different modifier
+        assert!(!is_duplicate([(0, 1)], [(0, 0)]));
+        assert!(!is_duplicate([(0, 0)], [(0, 1)]));
 
-    #[test]
-    fn no_sampling_tranch_before_version_six_ok() {
-        todo!()
-    }
+        fn is_duplicate(a: impl IntoIterator<Item = (u32, u64)>, b: impl IntoIterator<Item = (u32, u64)>) -> bool {
+            let tranches = &[
+                TrancheFrame {
+                    device: mock_device(),
+                    flag: TrancheFlag::empty(),
+                    format: HashSet::from_iter(a),
+                },
+                TrancheFrame {
+                    device: mock_device(),
+                    flag: TrancheFlag::empty(),
+                    format: HashSet::from_iter(b),
+                },
+            ];
 
-    #[test]
-    fn tranche_format_without_start_error() {
-        todo!()
-    }
-
-    #[test]
-    fn missing_format_table_error() {
-        todo!()
-    }
-
-    #[test]
-    fn multiple_tranche_format_events_ok() {
-        // assert that format set is appended, not overwritten
-        todo!()
-    }
-
-    #[test]
-    fn tranche_flags_without_start_error() {
-        todo!()
-    }
-
-    #[test]
-    fn tranche_done_without_start_error() {
-        // done can not be sent twice
-        todo!()
-    }
-
-    #[test]
-    fn duplicate_tranche_flags_error() {
-        todo!()
-    }
-
-    #[test]
-    fn duplicate_main_device_error() {
-        todo!()
-    }
-
-    #[test]
-    fn no_main_device_tranche_error() {
-        todo!()
-    }
-
-    #[test]
-    fn cross_tranche_duplicate_pair_error() {
-        // ok is ethier device or flags do not match,
-        // if they do match, then both format and modifier must match
-        todo!()
-    }
-
-    #[test]
-    fn target_device_before_prior_tranch_done_error() {
-        // target decide may not be sent twice.
-        todo!()
-    }
-
-    #[test]
-    fn feedback_done_before_tranch_done_error() {
-        todo!()
+            assert_no_duplicates(tranches).is_err()
+        }
     }
 }
