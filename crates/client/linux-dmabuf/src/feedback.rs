@@ -1,9 +1,11 @@
 use cosplay_client_core::{ObjectEventsError, ObjectHandle, ScopedObjectHandle};
-use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{
-    TrancheFlag, TrancheTargetDevice, ZwpLinuxDmabufFeedbackV1, ZwpLinuxDmabufFeedbackV1Event,
-};
+use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{TrancheFlag, ZwpLinuxDmabufFeedbackV1, ZwpLinuxDmabufFeedbackV1Event};
 
 use crate::*;
+
+#[allow(non_camel_case_types)]
+type dev_t = u64;
+const DEV_T_SIZE: usize = std::mem::size_of::<dev_t>();
 
 /// Wrapper for [`ZwpLinuxDmabufFeedbackV1`].
 ///
@@ -16,13 +18,13 @@ pub struct LinuxDmaBufFeedback {
 #[derive(Default)]
 struct FeedbackBuffer {
     format_table: Option<FormatTable>,
-    main_device: Option<TrancheTargetDevice>,
+    main_device: Option<dev_t>,
     finished_tranches: Vec<TrancheFrame>,
     current_tranche: Option<TrancheBuffer>,
 }
 
 struct TrancheBuffer {
-    device: TrancheTargetDevice,
+    device: dev_t,
     flag: Option<TrancheFlag>,
     // Need to distinguish between none and empty since format event may send an
     // empty array, yet the event must still be received.
@@ -35,7 +37,7 @@ pub struct FeedbackFrame {
     /// See [`MainDevice`].
     ///
     /// [`MainDevice`]: cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::MainDevice
-    pub main_device: Option<TrancheTargetDevice>,
+    pub main_device: Option<dev_t>,
     /// In descending order of preference,
     pub tranches: Vec<TrancheFrame>,
 }
@@ -43,7 +45,7 @@ pub struct FeedbackFrame {
 /// Part of [`FeedbackFrame::tranches`].
 #[derive(Debug, PartialEq)]
 pub struct TrancheFrame {
-    pub device: TrancheTargetDevice,
+    pub device: dev_t,
     pub flag: TrancheFlag,
     /// All formats and modifiers in the same tranche have the same preference.
     pub format: TrancheFormats,
@@ -59,6 +61,8 @@ pub enum FeedbackFrameError {
     FormatTableCreate(#[from] FormatTableError),
     #[error("Failed extends tranche format set.")]
     TrancheFormatAppend(#[from] TrancheFormatsAppendError),
+    #[error("device array size invalid, got {0}, expected {DEV_T_SIZE}")]
+    InvalidDeviceLength(usize),
     #[error("Only one main device may be specified")]
     DuplicateMainDevice,
     #[error("Missing tranche for main device.")]
@@ -129,13 +133,17 @@ impl LinuxDmaBufFeedback {
                         return Err(FeedbackFrameError::DuplicateMainDevice);
                     }
 
-                    self.feedback_buffer.main_device = Some(TrancheTargetDevice { device: main_device.device });
+                    let device = parse_dev_t(main_device.device)?;
+
+                    self.feedback_buffer.main_device = Some(device);
                 }
-                ZwpLinuxDmabufFeedbackV1Event::TrancheTargetDevice(device) => {
+                ZwpLinuxDmabufFeedbackV1Event::TrancheTargetDevice(target) => {
                     // "There is exactly one target device per tranche."
                     if self.feedback_buffer.current_tranche.is_some() {
                         return Err(FeedbackFrameError::TrancheNotDoneForStart);
                     }
+
+                    let device = parse_dev_t(target.device)?;
 
                     self.feedback_buffer.current_tranche = Some(TrancheBuffer { device, flag: None, format: Default::default() });
                 }
@@ -255,22 +263,29 @@ fn assert_no_duplicates(tranches: &[TrancheFrame]) -> Result<(), FeedbackFrameEr
     Ok(())
 }
 
+fn parse_dev_t(bytes: Vec<u8>) -> Result<dev_t, FeedbackFrameError> {
+    bytes
+        .try_into()
+        .map(dev_t::from_ne_bytes)
+        .map_err(|vec| FeedbackFrameError::InvalidDeviceLength(vec.len()))
+}
+
 #[cfg(test)]
 mod tests {
     use std::{assert_matches, collections::HashSet, time::Duration};
 
     use cosplay_client_core::TestDriver;
     use cosplay_codec::{EncodeMessage, Interface, Message};
-    use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{self, MainDevice, TrancheDone, TrancheFlags};
+    use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::{self, MainDevice, TrancheDone, TrancheFlags, TrancheTargetDevice};
 
     use super::*;
 
     fn mock_device() -> TrancheTargetDevice {
-        TrancheTargetDevice { device: b"some_device".to_vec() }
+        TrancheTargetDevice { device: 1u64.to_ne_bytes().to_vec() }
     }
 
     fn mock_device_other() -> TrancheTargetDevice {
-        TrancheTargetDevice { device: b"other_device".to_vec() }
+        TrancheTargetDevice { device: 2u64.to_ne_bytes().to_vec() }
     }
 
     fn mock_flags() -> TrancheFlags {
@@ -331,7 +346,7 @@ mod tests {
         let expected = FeedbackFrame {
             main_device: None,
             tranches: vec![TrancheFrame {
-                device: mock_device(),
+                device: 1,
                 flag: TrancheFlag::SAMPLING,
                 format: HashSet::from_iter([(2, 2)]),
             }],
@@ -364,12 +379,12 @@ mod tests {
             main_device: None,
             tranches: vec![
                 TrancheFrame {
-                    device: mock_device(),
+                    device: 1,
                     flag: TrancheFlag::SAMPLING,
                     format: HashSet::from_iter([(1, 1)]),
                 },
                 TrancheFrame {
-                    device: mock_device(),
+                    device: 1,
                     flag: TrancheFlag::SAMPLING,
                     format: HashSet::from_iter([(2, 2)]),
                 },
@@ -404,7 +419,7 @@ mod tests {
         let expected = FeedbackFrame {
             main_device: None,
             tranches: vec![TrancheFrame {
-                device: mock_device_other(),
+                device: 2,
                 flag: TrancheFlag::SAMPLING,
                 format: HashSet::from_iter([(3, 3)]),
             }],
@@ -432,7 +447,7 @@ mod tests {
         let expected = FeedbackFrame {
             main_device: None,
             tranches: vec![TrancheFrame {
-                device: mock_device(),
+                device: 1,
                 flag: TrancheFlag::SAMPLING,
                 format: HashSet::from_iter([(1, 1), (2, 2)]),
             }],
@@ -479,7 +494,7 @@ mod tests {
         let expected = FeedbackFrame {
             main_device: None,
             tranches: vec![TrancheFrame {
-                device: mock_device(),
+                device: 1,
                 flag: TrancheFlag::SAMPLING,
                 format: HashSet::from_iter([(1, 1)]),
             }],
@@ -630,7 +645,7 @@ mod tests {
 
         let main_device = driver.handle.get_all().await.unwrap().main_device.unwrap();
 
-        assert_eq!(mock_device(), main_device);
+        assert_eq!(1, main_device);
     }
 
     #[tokio::test]
@@ -778,16 +793,8 @@ mod tests {
 
         fn is_duplicate(a: impl IntoIterator<Item = (u32, u64)>, b: impl IntoIterator<Item = (u32, u64)>) -> bool {
             let tranches = &[
-                TrancheFrame {
-                    device: mock_device(),
-                    flag: TrancheFlag::empty(),
-                    format: HashSet::from_iter(a),
-                },
-                TrancheFrame {
-                    device: mock_device(),
-                    flag: TrancheFlag::empty(),
-                    format: HashSet::from_iter(b),
-                },
+                TrancheFrame { device: 1, flag: TrancheFlag::empty(), format: HashSet::from_iter(a) },
+                TrancheFrame { device: 1, flag: TrancheFlag::empty(), format: HashSet::from_iter(b) },
             ];
 
             assert_no_duplicates(tranches).is_err()
