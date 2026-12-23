@@ -9,6 +9,7 @@ workspace = true
 [dependencies]
 cosplay-agent.workspace = true
 cosplay-client-core.workspace = true
+cosplay-client-linux-dmabuf.workspace = true
 cosplay-client-wayland.workspace = true
 cosplay-client-xdg-shell.workspace = true
 cosplay-protocols-linux-dmabuf.workspace = true
