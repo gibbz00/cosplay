@@ -1,0 +1,21 @@
+[package]
+name = "hello-vulkan"
+
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cosplay-agent.workspace = true
+cosplay-client-core.workspace = true
+cosplay-client-wayland.workspace = true
+cosplay-client-xdg-shell.workspace = true
+cosplay-protocols-linux-dmabuf.workspace = true
+cosplay-protocols-wayland.workspace = true
+
+ash = "0.38"
+
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true

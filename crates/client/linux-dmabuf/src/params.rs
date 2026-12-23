@@ -24,9 +24,15 @@ pub struct LinuxDmaBufParams<S> {
     buffered_errors: BufferedErrors,
 }
 
-// TEMP: All of these are provided by vulkan.
+// TODO: Part of tranche selection:
+// 1) Ask feedback from KMS via wayland and support from Vulkan.
+// 2) Intersection forwarded to device allocator, which selects the ones it thinks it most
+//    appropriate.
+// 3) Returned values registered to params object, which is then sent to the server.
 pub struct AddParams {
-    // TODO: The fd should not be consumed right?
+    // TODO: Placing it behind an Arc is likely not the dumbest of ideas
+    // since different planes may point to the same buffer, but with different
+    // offsets.
     pub fd: Arc<OwnedFd>,
     pub offset: u32,
     pub stride: u32,
@@ -149,5 +155,6 @@ mod tests {
     #[test]
     fn buffered_errors_are_cancel_safe() {
         // Cancel of finish does not cause received errors to be dropped.
+        todo!()
     }
 }

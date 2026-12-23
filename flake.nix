@@ -18,19 +18,35 @@
       ];
 
       perSystem =
-        { config, pkgs, ... }:
+        {
+          lib,
+          config,
+          pkgs,
+          system,
+          ...
+        }:
         {
           devShells.default = pkgs.mkShell {
             name = "cosplay";
 
-            packages = with pkgs; [
-              taplo
-              rustup
-            ];
-
             inputsFrom = [
               config.devShells.pre-commit
             ];
+
+            packages =
+              with pkgs;
+              [
+                taplo
+                rustup
+              ]
+              # For vulkan example
+              ++ [ vulkan-loader ];
+
+            LD_LIBRARY_PATH =
+              with pkgs;
+              lib.makeLibraryPath [
+                vulkan-loader
+              ];
 
             shellHook =
               let
