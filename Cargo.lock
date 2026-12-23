@@ -386,6 +386,7 @@ dependencies = [
  "ash",
  "cosplay-agent",
  "cosplay-client-core",
+ "cosplay-client-linux-dmabuf",
  "cosplay-client-wayland",
  "cosplay-client-xdg-shell",
  "cosplay-protocols-linux-dmabuf",
