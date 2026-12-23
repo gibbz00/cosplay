@@ -12,12 +12,17 @@ const DEV_T_SIZE: usize = std::mem::size_of::<dev_t>();
 /// Feedback frames are received using [`Self::get_all`]
 pub struct LinuxDmaBufFeedback {
     handle: ScopedObjectHandle<ZwpLinuxDmabufFeedbackV1>,
+    // Held outside of feedback_buffer, which is reset for each frame;
+    //
+    // "Unless the format table contents change later, the compositor is free
+    // not to send another format_table event for the same dmabuf parameters
+    // feedback object."
+    format_table: Option<FormatTable>,
     feedback_buffer: FeedbackBuffer,
 }
 
 #[derive(Default)]
 struct FeedbackBuffer {
-    format_table: Option<FormatTable>,
     main_device: Option<dev_t>,
     finished_tranches: Vec<TrancheFrame>,
     current_tranche: Option<TrancheBuffer>,
@@ -89,7 +94,11 @@ pub enum FeedbackFrameError {
 
 impl LinuxDmaBufFeedback {
     pub(crate) fn new(handle: ObjectHandle<ZwpLinuxDmabufFeedbackV1>) -> Self {
-        Self { handle: handle.into(), feedback_buffer: Default::default() }
+        Self {
+            handle: handle.into(),
+            format_table: None,
+            feedback_buffer: Default::default(),
+        }
     }
 
     /// Wait and validate all events required to create a complete [`FeedbackFrame`].
@@ -114,18 +123,8 @@ impl LinuxDmaBufFeedback {
         loop {
             match self.handle.event().recv().await? {
                 ZwpLinuxDmabufFeedbackV1Event::FormatTable(format_table) => {
-                    // "The compositor sends a format_table event at least once for each dmabuf
-                    // parameters feedback object, before any tranche events."
-                    //
-                    // If I've interpreted the spec correctly:
-                    //
-                    // * No need to check if already set. Format table may be present if the
-                    //   contents change during the of the feedback object.
-                    //
-                    // * No need to clear all previous tranches. Since any format table must still
-                    //   be sent before tranches events.
                     let format_table = FormatTable::from_arg(format_table)?;
-                    self.feedback_buffer.format_table = Some(format_table);
+                    self.format_table = Some(format_table);
                 }
                 ZwpLinuxDmabufFeedbackV1Event::MainDevice(main_device) => {
                     // "There is exactly one main device."
@@ -164,11 +163,7 @@ impl LinuxDmaBufFeedback {
                     };
 
                     // Format table event should have before any tranche events.
-                    let format_table = self
-                        .feedback_buffer
-                        .format_table
-                        .as_mut()
-                        .ok_or(FeedbackFrameError::MissingFormatTable)?;
+                    let format_table = self.format_table.as_mut().ok_or(FeedbackFrameError::MissingFormatTable)?;
 
                     let set = tranche_buffer.format.get_or_insert_default();
                     format_table.append_set(&formats, set)?;
@@ -201,7 +196,7 @@ impl LinuxDmaBufFeedback {
                 ZwpLinuxDmabufFeedbackV1Event::Done(_) => {
                     let buffer = std::mem::take(&mut self.feedback_buffer);
 
-                    let FeedbackBuffer { format_table, finished_tranches, current_tranche, main_device } = buffer;
+                    let FeedbackBuffer { finished_tranches, current_tranche, main_device } = buffer;
 
                     if current_tranche.is_some() {
                         return Err(FeedbackFrameError::TrancheNotDoneForFeedback);
@@ -209,9 +204,6 @@ impl LinuxDmaBufFeedback {
 
                     // PERF: Really worth making a O(m^2 * n) check here?.
                     assert_no_duplicates(&finished_tranches)?;
-
-                    // Don't think there's a need to keep it around anymore.
-                    drop(format_table);
 
                     // "The compositor must send at least one preference tranche with
                     // tranche_target_device equal to main_device."
@@ -398,7 +390,7 @@ mod tests {
     async fn reuse_handle() {
         let mut driver = FeedbackDriver::new();
 
-        driver.send(mock_format_table());
+        driver.send(format_table::test_utils::create_format_table([(2, 2), (3, 3)]));
         driver.send(mock_device());
         driver.send(mock_flags());
         driver.send(mock_format_indices());
@@ -407,7 +399,7 @@ mod tests {
 
         driver.handle.get_all().await.unwrap();
 
-        driver.send(format_table::test_utils::create_format_table([(2, 2), (3, 3)]));
+        // Note how format table need not be sent again.
         driver.send(mock_device_other());
         driver.send(mock_flags());
         driver.send(format_table::test_utils::create_formats_indices([1]));
