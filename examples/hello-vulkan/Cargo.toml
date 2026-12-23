@@ -17,6 +17,7 @@ cosplay-protocols-wayland.workspace = true
 
 ash = "0.38"
 
+rustix = { workspace = true, features = ["fs"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
