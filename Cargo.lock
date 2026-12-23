@@ -391,6 +391,7 @@ dependencies = [
  "cosplay-client-xdg-shell",
  "cosplay-protocols-linux-dmabuf",
  "cosplay-protocols-wayland",
+ "rustix",
  "tokio",
  "tracing",
  "tracing-subscriber",
