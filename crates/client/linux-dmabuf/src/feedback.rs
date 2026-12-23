@@ -39,12 +39,23 @@ struct TrancheBuffer {
 /// Returned from [`LinuxDmaBufFeedback::get_all`].
 #[derive(Debug, PartialEq)]
 pub struct FeedbackFrame {
+    // `get_all()` has checked that it points to a valid tranche.
+    main_device_index: Option<usize>,
+    tranches: Vec<TrancheFrame>,
+}
+
+impl FeedbackFrame {
     /// See [`MainDevice`].
     ///
     /// [`MainDevice`]: cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_feedback_v1::MainDevice
-    pub main_device: Option<dev_t>,
+    pub fn main_device(&self) -> Option<&TrancheFrame> {
+        self.main_device_index.map(|index| &self.tranches[index])
+    }
+
     /// In descending order of preference,
-    pub tranches: Vec<TrancheFrame>,
+    pub fn tranches(&self) -> impl Iterator<Item = &TrancheFrame> {
+        self.tranches.iter()
+    }
 }
 
 /// Part of [`FeedbackFrame::tranches`].
@@ -207,12 +218,15 @@ impl LinuxDmaBufFeedback {
 
                     // "The compositor must send at least one preference tranche with
                     // tranche_target_device equal to main_device."
-                    if main_device
-                        .as_ref()
-                        .is_some_and(|device| finished_tranches.iter().find(|tranche| &tranche.device == device).is_none())
-                    {
-                        return Err(FeedbackFrameError::MissingMainDeviceTranche);
-                    }
+                    let main_device_index = main_device
+                        .map(|device| {
+                            finished_tranches
+                                .iter()
+                                .enumerate()
+                                .find_map(|(index, tranche)| (tranche.device == device).then_some(index))
+                                .ok_or(FeedbackFrameError::MissingMainDeviceTranche)
+                        })
+                        .transpose()?;
 
                     // "With version 6 and above, the compositor must always advertise at least one
                     // tranche with the sampling flag set."
@@ -225,7 +239,7 @@ impl LinuxDmaBufFeedback {
                         return Err(FeedbackFrameError::NoSamplingTranche);
                     }
 
-                    return Ok(FeedbackFrame { main_device, tranches: finished_tranches });
+                    return Ok(FeedbackFrame { main_device_index, tranches: finished_tranches });
                 }
             }
         }
@@ -336,7 +350,7 @@ mod tests {
         let frame = driver.handle.get_all().await.unwrap();
 
         let expected = FeedbackFrame {
-            main_device: None,
+            main_device_index: None,
             tranches: vec![TrancheFrame {
                 device: 1,
                 flag: TrancheFlag::SAMPLING,
@@ -368,7 +382,7 @@ mod tests {
         let frame = driver.handle.get_all().await.unwrap();
 
         let expected = FeedbackFrame {
-            main_device: None,
+            main_device_index: None,
             tranches: vec![
                 TrancheFrame {
                     device: 1,
@@ -409,7 +423,7 @@ mod tests {
         let frame = driver.handle.get_all().await.unwrap();
 
         let expected = FeedbackFrame {
-            main_device: None,
+            main_device_index: None,
             tranches: vec![TrancheFrame {
                 device: 2,
                 flag: TrancheFlag::SAMPLING,
@@ -437,7 +451,7 @@ mod tests {
         let frame = driver.handle.get_all().await.unwrap();
 
         let expected = FeedbackFrame {
-            main_device: None,
+            main_device_index: None,
             tranches: vec![TrancheFrame {
                 device: 1,
                 flag: TrancheFlag::SAMPLING,
@@ -484,7 +498,7 @@ mod tests {
         let frame = driver.handle.get_all().await.unwrap();
 
         let expected = FeedbackFrame {
-            main_device: None,
+            main_device_index: None,
             tranches: vec![TrancheFrame {
                 device: 1,
                 flag: TrancheFlag::SAMPLING,
@@ -634,10 +648,13 @@ mod tests {
         driver.send(mock_format_indices());
         driver.send(TrancheDone);
         driver.send(zwp_linux_dmabuf_feedback_v1::Done);
+        let feedback = driver.handle.get_all().await.unwrap();
 
-        let main_device = driver.handle.get_all().await.unwrap().main_device.unwrap();
+        let index = feedback.main_device_index.unwrap();
+        assert_eq!(0, index);
 
-        assert_eq!(1, main_device);
+        let main_device = feedback.main_device().unwrap();
+        assert_eq!(&feedback.tranches[index], main_device)
     }
 
     #[tokio::test]
