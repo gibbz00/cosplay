@@ -16,6 +16,7 @@ cosplay-protocols-linux-dmabuf.workspace = true
 cosplay-protocols-wayland.workspace = true
 
 ash = "0.38"
+drm-fourcc = "=2.2.0"
 
 rustix = { workspace = true, features = ["fs"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

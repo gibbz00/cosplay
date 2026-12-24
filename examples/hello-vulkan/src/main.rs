@@ -1,16 +1,18 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
-use std::{borrow::Cow, ffi::CStr};
+use std::{borrow::Cow, collections::HashSet, ffi::CStr};
 
 use cosplay_client_linux_dmabuf::LinuxDmaBuf;
 use cosplay_client_wayland::compositor::CompositorHandle;
 use cosplay_client_xdg_shell::XdgWmBaseGlobal;
 
+const VK_FORMAT: ash::vk::Format = ash::vk::Format::R8G8B8A8_UNORM;
+const DRM_FORMAT: drm_fourcc::DrmFourcc = drm_fourcc::DrmFourcc::Argb8888;
+const BUFFER_COUNT: usize = 2;
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
-
-    let vk = VulkanHandle::new()?;
 
     let (request_queue, event_mediator, mut registry_handle, sync_handle) = cosplay_client_core::setup(None).await?;
 
@@ -34,15 +36,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut feedback_handle = linux_dmabuf.get_surface_feedback(toplevel.as_ref())?;
     let feedback = feedback_handle.get_all().await?;
 
-    // FIXME: main_device deprecated for new interface versions, example needs
-    // to takes this into consideration.
+    // NOTE: main_device is deprecated for new interface versions.
     //
-    // (Just iterate over tranches, which are in order anyway?)
+    // Proper usage should check if main device is set first, and the iterate
+    // over the tranches if not.
     let main_tranche = feedback.main_device().expect("No main device provided");
 
-    let queue_family_index = vk.match_device(main_tranche.device)?;
+    // Proper usage should provide a list where next device selected from the
+    // feedback if first was not found.
+    let vk = VulkanHandle::new(main_tranche.device)?;
 
-    tracing::info!(?queue_family_index);
+    // Find modifiers supported by wayland.
+    let wayland_modifiers = main_tranche
+        .format
+        .iter()
+        .copied()
+        .filter_map(|(format, modifier)| (format == DRM_FORMAT as u32).then_some(modifier))
+        .collect::<HashSet<_>>();
+
+    // Find modifiers supported by Vulkan, (and remove some we know we don't want).
+    let vk_modifiers = vk.filter_vulkan_modifiers();
+
+    // Intersection of modifiers supported by wayland, vulkan, and the example.
+    let intersecting_modifiers = vk_modifiers.into_iter().filter(|modifier| wayland_modifiers.contains(modifier));
 
     // let (toplevel, committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
 
@@ -58,12 +74,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 struct VulkanHandle {
     entry: ash::Entry,
     instance: ash::Instance,
+
+    physical_device: ash::vk::PhysicalDevice,
+    logical_device: ash::Device,
+    device_queue: ash::vk::Queue,
+
     debug_instance: ash::ext::debug_utils::Instance,
     debug_callback: ash::vk::DebugUtilsMessengerEXT,
 }
 
 impl VulkanHandle {
-    fn new() -> Result<Self, Box<dyn std::error::Error>> {
+    fn new(wayland_device: u64) -> Result<Self, Box<dyn std::error::Error>> {
         // SAFETY: Assuming "libvulkan.so" points to the vulkan loader.
         let entry = unsafe { ash::Entry::load() }?;
 
@@ -86,49 +107,127 @@ impl VulkanHandle {
 
         let (debug_instance, debug_callback) = Self::init_logger(&entry, &instance)?;
 
-        Ok(VulkanHandle { entry, instance, debug_instance, debug_callback })
+        let physical_device = Self::find_physical_device(&instance, wayland_device)?.ok_or("Main device not enumerated by Vulkan.")?;
+
+        let (logical_device, device_queue) = Self::create_logical_device(&instance, physical_device)?;
+
+        Ok(VulkanHandle {
+            entry,
+            instance,
+            physical_device,
+            logical_device,
+            device_queue,
+            debug_instance,
+            debug_callback,
+        })
     }
 
-    fn match_device(&self, wayland_device: u64) -> ash::prelude::VkResult<Option<usize>> {
+    fn filter_vulkan_modifiers(&self) -> Vec<u64> {
+        const MAX_PROPS: usize = 64;
+        let mut mod_props = [ash::vk::DrmFormatModifierPropertiesEXT::default(); MAX_PROPS];
+        let mut mod_list = ash::vk::DrmFormatModifierPropertiesListEXT::default().drm_format_modifier_properties(&mut mod_props);
+        let mut fmt_props = ash::vk::FormatProperties2::default().push_next(&mut mod_list);
+        // SAFETY: Physical device points to a valid handle.
+        unsafe {
+            self.instance
+                .get_physical_device_format_properties2(self.physical_device, VK_FORMAT, &mut fmt_props)
+        };
+
+        let modifier_count = mod_list.drm_format_modifier_count as usize;
+
+        mod_props[..modifier_count]
+            .iter()
+            .filter_map(|format_properties| {
+                // Skip implicit modifier usage.
+                let explicit = format_properties.drm_format_modifier != drm_fourcc::DrmModifier::Invalid.into();
+
+                // Let's skip formats which require more than one plane,
+                // ex. I915_FORMAT_MOD_Y_TILED_CCS.
+                let single_plane = format_properties.drm_format_modifier_plane_count == 1;
+
+                // Minimum requirement is to store the image output.
+                let store_image = format_properties
+                    .drm_format_modifier_tiling_features
+                    .contains(ash::vk::FormatFeatureFlags::STORAGE_IMAGE);
+
+                (explicit && single_plane && store_image).then_some(format_properties.drm_format_modifier)
+            })
+            .collect()
+    }
+
+    fn find_physical_device(instance: &ash::Instance, wayland_device: u64) -> ash::prelude::VkResult<Option<ash::vk::PhysicalDevice>> {
+        let wayland_minor = rustix::fs::minor(wayland_device);
+        let wayland_major = rustix::fs::major(wayland_device);
+
         // XXX: Unclear which invariants need be held.
-        let pdevices = unsafe { self.instance.enumerate_physical_devices() }?;
+        let pdevices = unsafe { instance.enumerate_physical_devices() }?;
 
         for pdevice in pdevices {
+            let mut drm_props = ash::vk::PhysicalDeviceDrmPropertiesEXT::default();
+            let mut props = ash::vk::PhysicalDeviceProperties2::default().push_next(&mut drm_props);
             // XXX: Unclear which invariants need be held.
-            let properties = unsafe { self.instance.get_physical_device_queue_family_properties(pdevice) };
+            unsafe { instance.get_physical_device_properties2(pdevice, &mut props) };
 
-            for (queue_family_index, info) in properties.iter().enumerate() {
-                if info.queue_flags.contains(ash::vk::QueueFlags::COMPUTE) {
-                    let mut drm_props = ash::vk::PhysicalDeviceDrmPropertiesEXT::default();
-                    let mut props = ash::vk::PhysicalDeviceProperties2::default().push_next(&mut drm_props);
-                    // XXX: Unclear which invariants need be held.
-                    unsafe { self.instance.get_physical_device_properties2(pdevice, &mut props) };
+            if drm_props.has_primary == ash::vk::TRUE {
+                let vk_major = drm_props.primary_major as u32;
+                let vk_minor = drm_props.primary_minor as u32;
 
-                    let wayland_minor = rustix::fs::minor(wayland_device);
-                    let wayland_major = rustix::fs::major(wayland_device);
+                if wayland_major == vk_major && wayland_minor == vk_minor {
+                    return Ok(Some(pdevice));
+                }
+            }
 
-                    if drm_props.has_primary == ash::vk::TRUE {
-                        let vk_major = drm_props.primary_major as u32;
-                        let vk_minor = drm_props.primary_minor as u32;
+            if drm_props.has_render == ash::vk::TRUE {
+                let vk_major = drm_props.render_major as u32;
+                let vk_minor = drm_props.render_minor as u32;
 
-                        if wayland_major == vk_major && wayland_minor == vk_minor {
-                            return Ok(Some(queue_family_index));
-                        }
-                    }
-
-                    if drm_props.has_render == ash::vk::TRUE {
-                        let vk_major = drm_props.render_major as u32;
-                        let vk_minor = drm_props.render_minor as u32;
-
-                        if wayland_major == vk_major && wayland_minor == vk_minor {
-                            return Ok(Some(queue_family_index));
-                        }
-                    }
+                if wayland_major == vk_major && wayland_minor == vk_minor {
+                    return Ok(Some(pdevice));
                 }
             }
         }
 
         Ok(None)
+    }
+
+    fn create_logical_device(
+        instance: &ash::Instance,
+        physical_device: ash::vk::PhysicalDevice,
+    ) -> Result<(ash::Device, ash::vk::Queue), Box<dyn std::error::Error>> {
+        // XXX: filter by wayland drm format + modifier
+        let mut props = ash::vk::PhysicalDeviceProperties2::default();
+        unsafe { instance.get_physical_device_properties2(physical_device, &mut props) };
+
+        // Find first queue on device supporting compute.
+        // XXX: Unclear which invariants need be held.
+        let queue_family_index = unsafe { instance.get_physical_device_queue_family_properties(physical_device) }
+            .iter()
+            .enumerate()
+            // FIXME: should this not be GRPAPHICS flag?
+            .find_map(|(index, info)| info.queue_flags.contains(ash::vk::QueueFlags::COMPUTE).then_some(index as u32))
+            .ok_or("No queue found.")?;
+
+        // One queue for now.
+        let queue_info = [ash::vk::DeviceQueueCreateInfo::default()
+            .queue_family_index(queue_family_index)
+            .queue_priorities(&[1.0])];
+
+        let extensions = [
+            ash::khr::external_memory_fd::NAME.as_ptr(),
+            ash::ext::external_memory_dma_buf::NAME.as_ptr(),
+            ash::ext::image_drm_format_modifier::NAME.as_ptr(),
+        ];
+
+        let device_create_info = ash::vk::DeviceCreateInfo::default()
+            .queue_create_infos(&queue_info)
+            .enabled_extension_names(&extensions);
+
+        let device = unsafe { instance.create_device(physical_device, &device_create_info, None) }?;
+
+        // XXX: Unclear which invariants need be held.
+        let device_queue = unsafe { device.get_device_queue(queue_family_index, 0) };
+
+        Ok((device, device_queue))
     }
 
     fn init_logger(
@@ -207,6 +306,8 @@ impl VulkanHandle {
 
 impl Drop for VulkanHandle {
     fn drop(&mut self) {
+        // SAFETY: Child objects have been destroyed.
+        unsafe { self.logical_device.destroy_device(None) };
         // SAFETY: Instance concurrently in use.
         unsafe { self.debug_instance.destroy_debug_utils_messenger(self.debug_callback, None) };
         // SAFETY: Entry still being held.
