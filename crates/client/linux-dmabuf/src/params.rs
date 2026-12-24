@@ -32,7 +32,7 @@ pub struct LinuxDmaBufParams<S> {
 pub struct AddParams {
     // TODO: Placing it behind an Arc is likely not the dumbest of ideas
     // since different planes may point to the same buffer, but with different
-    // offsets.
+    // offsets. Or is a fdup call required?
     pub fd: Arc<OwnedFd>,
     pub offset: u32,
     pub stride: u32,
