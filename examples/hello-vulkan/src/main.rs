@@ -6,19 +6,21 @@ use std::{
     collections::HashSet,
     ffi::CStr,
     os::fd::{FromRawFd, OwnedFd},
+    sync::Arc,
 };
 
 use ash::vk::ImageAspectFlags;
-use cosplay_client_linux_dmabuf::LinuxDmaBuf;
+use cosplay_agent::geometry::Rectangle;
+use cosplay_client_linux_dmabuf::{LinuxDmaBuf, params::AddParams};
 use cosplay_client_wayland::compositor::CompositorHandle;
 use cosplay_client_xdg_shell::XdgWmBaseGlobal;
+use cosplay_protocols_linux_dmabuf::zwp_linux_buffer_params_v1::Flags;
 
 const VK_FORMAT: ash::vk::Format = ash::vk::Format::R8G8B8A8_UNORM;
 const DRM_FORMAT: drm_fourcc::DrmFourcc = drm_fourcc::DrmFourcc::Argb8888;
 
 const RENDER_WIDTH: u32 = 800;
 const RENDER_HEIGHT: u32 = 600;
-const BUFFER_COUNT: usize = 2;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -54,7 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Proper usage should provide a list where next device selected from the
     // feedback if first was not found.
-    let mut vk = VulkanHandle::new(main_tranche.device)?;
+    let vk = VulkanHandle::new(main_tranche.device)?;
 
     // Find modifiers supported by wayland.
     let wayland_modifiers = main_tranche
@@ -73,30 +75,79 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|modifier| wayland_modifiers.contains(modifier))
         .collect::<Vec<_>>();
 
-    vk.create_images(&intersecting_modifiers)?;
+    let vk_image = vk.init_image(&intersecting_modifiers)?;
     vk.record_command_buffer()?;
 
-    // let (toplevel, committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
+    let wl_buffer = linux_dmabuf
+        .create_params()?
+        .add_plane(AddParams {
+            fd: vk_image.drm_fd.clone(),
+            offset: vk_image.offset as u32,
+            stride: vk_image.offset as u32,
+            modifier: vk_image.selected_modifier,
+        })?
+        .finish(cosplay_client_linux_dmabuf::params::CreateParams {
+            width: RENDER_HEIGHT,
+            height: RENDER_WIDTH,
+            format: DRM_FORMAT as u32,
+            flags: Flags::empty(),
+        })
+        .await?;
 
-    // loop {
-    //     if let Some(ToplevelState::ShouldClose) = toplevel.try_next_state().await? {
-    //         break;
-    //     }
-    // }
+    loop {
+        // XXX: Assuming this blocks the entire thread, need to think how
+        // this integrated with async stuff. Suppore explicit drm sync would solve this?
+        unsafe { vk.logical_device.wait_for_fences(&[vk_image.fence], true, 0) }?;
 
-    Ok(())
+        unsafe { vk.logical_device.reset_fences(&[vk_image.fence]) }?;
+
+        {
+            let command_buffers = [vk.command_buffer];
+            let submit_info = ash::vk::SubmitInfo::default().command_buffers(&command_buffers);
+            unsafe { vk.logical_device.queue_submit(vk.device_queue, &[submit_info], vk_image.fence) }?;
+        }
+
+        // let pending_surface = toplevel.as_ref().attach(buffer).attach(Some(buffer))?;
+
+        // pending_surface
+        //     .as_ref()
+        //     .damage_buffer(Rectangle { x: 0, y: 0, width: RENDER_WIDTH as u16, height:
+        // RENDER_HEIGHT as u16 })?;
+
+        // let (empty_toplevel, committed_buffer) = pending_surface.commit()?;
+
+        //     if let Some(ToplevelState::ShouldClose) = toplevel.try_next_state().await? {
+        //         break;
+        //     }
+    }
 }
 
-struct VulkanImageHandle {
+struct VulkanImageHandle<'d> {
     image: ash::vk::Image,
     image_view: ash::vk::ImageView,
     device_memory: ash::vk::DeviceMemory,
+
     fence: ash::vk::Fence,
+    held: bool,
 
     selected_modifier: u64,
     offset: u64,
     stride: u64,
-    drm_fd: OwnedFd,
+    drm_fd: Arc<OwnedFd>,
+
+    logical_device: &'d ash::Device,
+}
+
+impl Drop for VulkanImageHandle<'_> {
+    fn drop(&mut self) {
+        let VulkanImageHandle { image, device_memory, .. } = self;
+
+        // SAFETY: Memory belongs to device, and no longer in use.
+        unsafe { self.logical_device.free_memory(*device_memory, None) };
+
+        // SAFETY: Image belongs to device.
+        unsafe { self.logical_device.destroy_image(*image, None) };
+    }
 }
 
 struct VulkanHandle {
@@ -112,45 +163,40 @@ struct VulkanHandle {
 
     device_queue: ash::vk::Queue,
     command_pool: ash::vk::CommandPool,
-    command_buffer: Vec<ash::vk::CommandBuffer>,
+    command_buffer: ash::vk::CommandBuffer,
 
     debug_instance: ash::ext::debug_utils::Instance,
     debug_callback: ash::vk::DebugUtilsMessengerEXT,
 
     descriptor_pool: ash::vk::DescriptorPool,
     descriptor_set_layout: ash::vk::DescriptorSetLayout,
-    descriptor_sets: [ash::vk::DescriptorSet; BUFFER_COUNT],
-    image_parts: Vec<VulkanImageHandle>,
+    descriptor_set: ash::vk::DescriptorSet,
 }
 
 impl VulkanHandle {
     const DESCRIPTOR_TYPE: ash::vk::DescriptorType = ash::vk::DescriptorType::STORAGE_IMAGE;
 
-    pub fn create_images(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
-        for index in 0..BUFFER_COUNT {
-            let image_handle = self.create_image(selected_modifiers)?;
+    pub fn init_image(&self, selected_modifiers: &[u64]) -> Result<VulkanImageHandle<'_>, Box<dyn std::error::Error>> {
+        let image_handle = self.create_image(selected_modifiers)?;
 
-            let image_info = [ash::vk::DescriptorImageInfo::default()
-                .image_view(image_handle.image_view)
-                .image_layout(ash::vk::ImageLayout::GENERAL)];
+        let image_info = [ash::vk::DescriptorImageInfo::default()
+            .image_view(image_handle.image_view)
+            .image_layout(ash::vk::ImageLayout::GENERAL)];
 
-            let write_descriptor = ash::vk::WriteDescriptorSet::default()
-                .dst_set(self.descriptor_sets[index])
-                .descriptor_count(1)
-                .descriptor_type(Self::DESCRIPTOR_TYPE)
-                .image_info(&image_info);
+        let write_descriptor = ash::vk::WriteDescriptorSet::default()
+            .dst_set(self.descriptor_set)
+            .descriptor_count(1)
+            .descriptor_type(Self::DESCRIPTOR_TYPE)
+            .image_info(&image_info);
 
-            unsafe {
-                self.logical_device.update_descriptor_sets(&[write_descriptor], &[]);
-            }
-
-            self.image_parts.push(image_handle);
+        unsafe {
+            self.logical_device.update_descriptor_sets(&[write_descriptor], &[]);
         }
 
-        Ok(())
+        Ok(image_handle)
     }
 
-    fn create_image(&mut self, selected_modifiers: &[u64]) -> Result<VulkanImageHandle, Box<dyn std::error::Error>> {
+    fn create_image(&self, selected_modifiers: &[u64]) -> Result<VulkanImageHandle<'_>, Box<dyn std::error::Error>> {
         const EXTERNAL_MEMORY_TYPE_FLAGS: ash::vk::ExternalMemoryHandleTypeFlags = ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
 
         let drm_mods = ash::vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(selected_modifiers);
@@ -224,7 +270,9 @@ impl VulkanHandle {
                 .memory(device_memory)
                 .handle_type(EXTERNAL_MEMORY_TYPE_FLAGS);
 
-            unsafe { fd_device.get_memory_fd(&info) }.map(|raw_fd| unsafe { OwnedFd::from_raw_fd(raw_fd) })?
+            let fd = unsafe { fd_device.get_memory_fd(&info) }.map(|raw_fd| unsafe { OwnedFd::from_raw_fd(raw_fd) })?;
+
+            Arc::new(fd)
         };
 
         let image_view = {
@@ -253,10 +301,12 @@ impl VulkanHandle {
             image_view,
             device_memory,
             fence,
+            held: false,
             selected_modifier,
             offset: image_layout.offset,
             stride: image_layout.row_pitch,
             drm_fd,
+            logical_device: &self.logical_device,
         })
     }
 
@@ -270,36 +320,32 @@ impl VulkanHandle {
                 .reset_command_pool(self.command_pool, ash::vk::CommandPoolResetFlags::default())
         }?;
 
-        for index in 0..BUFFER_COUNT {
-            let command_buffer = self.command_buffer[index];
+        let begin_info = ash::vk::CommandBufferBeginInfo::default();
 
-            let begin_info = ash::vk::CommandBufferBeginInfo::default();
+        unsafe { self.logical_device.begin_command_buffer(self.command_buffer, &begin_info) }?;
 
-            unsafe { self.logical_device.begin_command_buffer(command_buffer, &begin_info) }?;
+        unsafe {
+            self.logical_device
+                .cmd_bind_pipeline(self.command_buffer, BINDPOINT, self.compute_pipeline)
+        };
 
-            unsafe {
-                self.logical_device
-                    .cmd_bind_pipeline(command_buffer, BINDPOINT, self.compute_pipeline)
-            };
+        unsafe {
+            self.logical_device.cmd_bind_descriptor_sets(
+                self.command_buffer,
+                BINDPOINT,
+                self.pipeline_layout,
+                0,
+                &[self.descriptor_set],
+                &[],
+            )
+        };
 
-            unsafe {
-                self.logical_device.cmd_bind_descriptor_sets(
-                    command_buffer,
-                    BINDPOINT,
-                    self.pipeline_layout,
-                    0,
-                    &self.descriptor_sets[index..index + 1],
-                    &[],
-                )
-            };
+        unsafe {
+            self.logical_device
+                .cmd_dispatch(self.command_buffer, RENDER_WIDTH.div_ceil(16), RENDER_HEIGHT.div_ceil(16), 1)
+        };
 
-            unsafe {
-                self.logical_device
-                    .cmd_dispatch(command_buffer, RENDER_WIDTH.div_ceil(16), RENDER_HEIGHT.div_ceil(16), 1)
-            };
-
-            unsafe { self.logical_device.end_command_buffer(command_buffer) }?;
-        }
+        unsafe { self.logical_device.end_command_buffer(self.command_buffer) }?;
 
         Ok(())
     }
@@ -342,17 +388,17 @@ impl VulkanHandle {
             let alloc_info = ash::vk::CommandBufferAllocateInfo::default()
                 .command_pool(command_pool)
                 .level(ash::vk::CommandBufferLevel::PRIMARY)
-                .command_buffer_count(BUFFER_COUNT as u32);
+                .command_buffer_count(1);
 
-            unsafe { logical_device.allocate_command_buffers(&alloc_info) }?
+            let vec = unsafe { logical_device.allocate_command_buffers(&alloc_info) }?;
+
+            vec[0]
         };
 
         let descriptor_pool = {
-            let pool_sizes = [ash::vk::DescriptorPoolSize::default().descriptor_count(BUFFER_COUNT as u32)];
+            let pool_sizes = [ash::vk::DescriptorPoolSize::default().descriptor_count(1)];
 
-            let create_info = ash::vk::DescriptorPoolCreateInfo::default()
-                .pool_sizes(&pool_sizes)
-                .max_sets(BUFFER_COUNT as u32);
+            let create_info = ash::vk::DescriptorPoolCreateInfo::default().pool_sizes(&pool_sizes).max_sets(1);
 
             unsafe { logical_device.create_descriptor_pool(&create_info, None) }?
         };
@@ -368,8 +414,8 @@ impl VulkanHandle {
             unsafe { logical_device.create_descriptor_set_layout(&create_info, None) }?
         };
 
-        let descriptor_sets = {
-            let layouts = [descriptor_set_layout; BUFFER_COUNT];
+        let descriptor_set = {
+            let layouts = [descriptor_set_layout];
 
             let alloc_info = ash::vk::DescriptorSetAllocateInfo::default()
                 .set_layouts(&layouts)
@@ -377,7 +423,7 @@ impl VulkanHandle {
 
             let vec = unsafe { logical_device.allocate_descriptor_sets(&alloc_info) }?;
 
-            [vec[0], vec[1]]
+            vec[0]
         };
 
         let shader_module = {
@@ -433,8 +479,7 @@ impl VulkanHandle {
 
             descriptor_pool,
             descriptor_set_layout,
-            descriptor_sets,
-            image_parts: Default::default(),
+            descriptor_set,
         })
     }
 
@@ -621,16 +666,6 @@ impl Drop for VulkanHandle {
     // FIXME: both descriptor set, pipeline, and descriptor pool, image views etc.? basically
     // anything where `create_` was used.
     fn drop(&mut self) {
-        for image_part in &self.image_parts {
-            let VulkanImageHandle { image, device_memory, .. } = image_part;
-
-            // SAFETY: Memory belongs to device, and no longer in use.
-            unsafe { self.logical_device.free_memory(*device_memory, None) };
-
-            // SAFETY: Image belongs to device.
-            unsafe { self.logical_device.destroy_image(*image, None) };
-        }
-
         // SAFETY: Child objects have been destroyed.
         unsafe { self.logical_device.destroy_device(None) };
         // SAFETY: Instance concurrently in use.
