@@ -126,15 +126,16 @@ impl VulkanHandle {
         // SAFETY: Image and device handles valid, and image created from the corresponding device.
         let image_memory_info = unsafe { self.logical_device.get_image_memory_requirements(image) };
 
-        let memory_type_index = (0..physical_device_memory_properties.memory_type_count)
-            .find(|memory_type_index| {
+        let memory_type_index = physical_device_memory_properties
+            .memory_types_as_slice()
+            .iter()
+            .enumerate()
+            .find_map(|(memory_type_index, memory_type)| {
                 let memory_type_supported = image_memory_info.memory_type_bits & (1 << memory_type_index) == 1;
 
-                let memory_type_local = physical_device_memory_properties.memory_types[*memory_type_index as usize]
-                    .property_flags
-                    .contains(ash::vk::MemoryPropertyFlags::DEVICE_LOCAL);
+                let memory_type_local = memory_type.property_flags.contains(ash::vk::MemoryPropertyFlags::DEVICE_LOCAL);
 
-                memory_type_supported && memory_type_local
+                (memory_type_supported && memory_type_local).then_some(memory_type_index as u32)
             })
             .ok_or("No suitable memory type found.")?;
 
