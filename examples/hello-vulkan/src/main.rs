@@ -1,4 +1,5 @@
-//! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
+// TEMP:
+#![allow(missing_docs)]
 
 use std::{
     borrow::Cow,
@@ -17,6 +18,7 @@ const DRM_FORMAT: drm_fourcc::DrmFourcc = drm_fourcc::DrmFourcc::Argb8888;
 
 const RENDER_WIDTH: u32 = 800;
 const RENDER_HEIGHT: u32 = 600;
+const BUFFER_COUNT: usize = 2;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -71,7 +73,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|modifier| wayland_modifiers.contains(modifier))
         .collect::<Vec<_>>();
 
-    vk.create_image(&intersecting_modifiers)?;
+    vk.draw(&intersecting_modifiers)?;
 
     // let (toplevel, committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
 
@@ -87,6 +89,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 struct VulkanImageHandle {
     image: ash::vk::Image,
     device_memory: ash::vk::DeviceMemory,
+    fence: ash::vk::Fence,
+
     selected_modifier: u64,
     offset: u64,
     stride: u64,
@@ -99,7 +103,10 @@ struct VulkanHandle {
 
     physical_device: ash::vk::PhysicalDevice,
     logical_device: ash::Device,
+
     device_queue: ash::vk::Queue,
+    command_pool: ash::vk::CommandPool,
+    command_buffer: Vec<ash::vk::CommandBuffer>,
 
     debug_instance: ash::ext::debug_utils::Instance,
     debug_callback: ash::vk::DebugUtilsMessengerEXT,
@@ -108,6 +115,14 @@ struct VulkanHandle {
 }
 
 impl VulkanHandle {
+    pub fn draw(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
+        for _ in 0..BUFFER_COUNT {
+            self.create_image(selected_modifiers)?;
+        }
+
+        todo!()
+    }
+
     fn create_image(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
         const EXTERNAL_MEMORY_TYPE_FLAGS: ash::vk::ExternalMemoryHandleTypeFlags = ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
 
@@ -185,9 +200,15 @@ impl VulkanHandle {
             unsafe { fd_device.get_memory_fd(&info) }.map(|raw_fd| unsafe { OwnedFd::from_raw_fd(raw_fd) })?
         };
 
+        let fence = {
+            let create_info = ash::vk::FenceCreateInfo::default().flags(ash::vk::FenceCreateFlags::SIGNALED);
+            unsafe { self.logical_device.create_fence(&create_info, None) }?
+        };
+
         self.image_parts.push(VulkanImageHandle {
             image,
             device_memory,
+            fence,
             selected_modifier,
             offset: image_layout.offset,
             stride: image_layout.row_pitch,
@@ -195,6 +216,100 @@ impl VulkanHandle {
         });
 
         Ok(())
+    }
+
+    // TODO: most of these should probably be added to VkImageHandle
+    fn temp(&self) -> ash::prelude::VkResult<()> {
+        const DESCRIPTOR_TYPE: ash::vk::DescriptorType = ash::vk::DescriptorType::STORAGE_IMAGE;
+
+        let descriptor_set_layout = {
+            let bindings = [ash::vk::DescriptorSetLayoutBinding::default()
+                .descriptor_type(DESCRIPTOR_TYPE)
+                .descriptor_count(1)
+                .stage_flags(ash::vk::ShaderStageFlags::COMPUTE)];
+
+            let create_info = ash::vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings);
+
+            unsafe { self.logical_device.create_descriptor_set_layout(&create_info, None) }?
+        };
+
+        let pipeline = {
+            let layouts = &[descriptor_set_layout];
+
+            let create_info = ash::vk::PipelineLayoutCreateInfo::default().set_layouts(layouts);
+
+            unsafe { self.logical_device.create_pipeline_layout(&create_info, None) }?
+        };
+
+        let descriptor_pool = {
+            let count = self.image_parts.len() as u32;
+            let pool_sizes = [ash::vk::DescriptorPoolSize::default().descriptor_count(count)];
+
+            let create_info = ash::vk::DescriptorPoolCreateInfo::default().pool_sizes(&pool_sizes).max_sets(count);
+
+            unsafe { self.logical_device.create_descriptor_pool(&create_info, None) }?
+        };
+
+        let descriptor_set = {
+            let layouts = [descriptor_set_layout; BUFFER_COUNT];
+            let alloc_info = ash::vk::DescriptorSetAllocateInfo::default()
+                .set_layouts(&layouts)
+                .descriptor_pool(descriptor_pool);
+
+            unsafe { self.logical_device.allocate_descriptor_sets(&alloc_info) }?
+        };
+
+        let image_views = self
+            .image_parts
+            .iter()
+            .map(|image_part| {
+                let subresource = ash::vk::ImageSubresourceRange::default()
+                    .aspect_mask(ash::vk::ImageAspectFlags::COLOR)
+                    .layer_count(1)
+                    .level_count(1);
+
+                let create_info = ash::vk::ImageViewCreateInfo::default()
+                    .image(image_part.image)
+                    // Why can't these be inferred from create_image params?
+                    .view_type(ash::vk::ImageViewType::TYPE_2D)
+                    .format(VK_FORMAT)
+                    .subresource_range(subresource);
+
+                unsafe { self.logical_device.create_image_view(&create_info, None) }
+            })
+            .collect::<ash::prelude::VkResult<Vec<_>>>()?;
+
+        let image_infos = image_views
+            .iter()
+            .map(|view| {
+                [ash::vk::DescriptorImageInfo::default()
+                    .image_view(*view)
+                    .image_layout(ash::vk::ImageLayout::GENERAL)]
+            })
+            .collect::<Vec<_>>();
+
+        let write_sets = image_infos
+            .iter()
+            .enumerate()
+            .map(|(index, info)| {
+                let write_descriptor = ash::vk::WriteDescriptorSet::default()
+                    .dst_set(descriptor_set[index])
+                    .descriptor_count(1)
+                    .descriptor_type(DESCRIPTOR_TYPE)
+                    .image_info(info);
+
+                Ok(write_descriptor)
+            })
+            .collect::<ash::prelude::VkResult<Vec<_>>>()?;
+
+        unsafe {
+            self.logical_device.update_descriptor_sets(&write_sets, &[]);
+        }
+
+        // FIXME: both descriptor set, pipeline, and descriptor pool, image views etc.? needs to be
+        // destroyed on drop? What needs to be kept?
+
+        todo!()
     }
 
     fn new(wayland_device: u64) -> Result<Self, Box<dyn std::error::Error>> {
@@ -222,14 +337,34 @@ impl VulkanHandle {
 
         let physical_device = Self::find_physical_device(&instance, wayland_device)?.ok_or("Main device not enumerated by Vulkan.")?;
 
-        let (logical_device, device_queue) = Self::create_logical_device(&instance, physical_device)?;
+        let (logical_device, queue_family_index) = Self::create_logical_device(&instance, physical_device)?;
+
+        let device_queue = unsafe { logical_device.get_device_queue(queue_family_index, 0) };
+
+        let command_pool = {
+            let create_info = ash::vk::CommandPoolCreateInfo::default().queue_family_index(queue_family_index);
+            unsafe { logical_device.create_command_pool(&create_info, None) }?
+        };
+
+        let command_buffer = {
+            let alloc_info = ash::vk::CommandBufferAllocateInfo::default()
+                .command_pool(command_pool)
+                .level(ash::vk::CommandBufferLevel::PRIMARY)
+                .command_buffer_count(BUFFER_COUNT as u32);
+
+            unsafe { logical_device.allocate_command_buffers(&alloc_info) }?
+        };
 
         Ok(VulkanHandle {
             entry,
             instance,
             physical_device,
             logical_device,
+
             device_queue,
+            command_buffer,
+            command_pool,
+
             debug_instance,
             debug_callback,
             image_parts: Default::default(),
@@ -307,7 +442,7 @@ impl VulkanHandle {
     fn create_logical_device(
         instance: &ash::Instance,
         physical_device: ash::vk::PhysicalDevice,
-    ) -> Result<(ash::Device, ash::vk::Queue), Box<dyn std::error::Error>> {
+    ) -> Result<(ash::Device, u32), Box<dyn std::error::Error>> {
         // XXX: filter by wayland drm format + modifier
         let mut props = ash::vk::PhysicalDeviceProperties2::default();
         unsafe { instance.get_physical_device_properties2(physical_device, &mut props) };
@@ -338,10 +473,7 @@ impl VulkanHandle {
 
         let device = unsafe { instance.create_device(physical_device, &device_create_info, None) }?;
 
-        // XXX: Unclear which invariants need be held.
-        let device_queue = unsafe { device.get_device_queue(queue_family_index, 0) };
-
-        Ok((device, device_queue))
+        Ok((device, queue_family_index))
     }
 
     fn init_logger(
