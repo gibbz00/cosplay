@@ -81,6 +81,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 struct VulkanImageHandle {
     image: ash::vk::Image,
     device_memory: ash::vk::DeviceMemory,
+    selected_modifier: u64,
 }
 
 struct VulkanHandle {
@@ -99,7 +100,6 @@ struct VulkanHandle {
 
 impl VulkanHandle {
     fn create_image(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
-        let extent = ash::vk::Extent3D { width: RENDER_WIDTH, height: RENDER_HEIGHT, depth: 1 };
         let drm_mods = ash::vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(selected_modifiers);
         let mut ext_image_create_info =
             ash::vk::ExternalMemoryImageCreateInfo::default().handle_types(ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
@@ -110,7 +110,7 @@ impl VulkanHandle {
             // 2D type but 3d extent??
             .image_type(ash::vk::ImageType::TYPE_2D)
             .format(VK_FORMAT)
-            .extent(extent)
+            .extent(ash::vk::Extent3D { width: RENDER_WIDTH, height: RENDER_HEIGHT, depth: 1 })
             .mip_levels(1)
             .array_layers(1)
             .samples(ash::vk::SampleCountFlags::TYPE_1)
@@ -150,7 +150,17 @@ impl VulkanHandle {
 
         let device_memory = unsafe { self.logical_device.allocate_memory(&alloc_info, None) }?;
 
-        self.image_parts.push(VulkanImageHandle { image, device_memory });
+        // SAFETY: See vkBindImageMemory "Valid Usage" doc section.
+        unsafe { self.logical_device.bind_image_memory(image, device_memory, 0) }?;
+
+        let selected_modifier = {
+            let mut props = ash::vk::ImageDrmFormatModifierPropertiesEXT::default();
+            let drm_device = ash::ext::image_drm_format_modifier::Device::new(&self.instance, &self.logical_device);
+            unsafe { drm_device.get_image_drm_format_modifier_properties(image, &mut props) }?;
+            props.drm_format_modifier
+        };
+
+        self.image_parts.push(VulkanImageHandle { image, device_memory, selected_modifier });
 
         Ok(())
     }
@@ -379,7 +389,7 @@ impl VulkanHandle {
 impl Drop for VulkanHandle {
     fn drop(&mut self) {
         for image_part in &self.image_parts {
-            let VulkanImageHandle { image, device_memory } = image_part;
+            let VulkanImageHandle { image, device_memory, .. } = image_part;
 
             // SAFETY: Memory belongs to device, and no longer in use.
             unsafe { self.logical_device.free_memory(*device_memory, None) };
