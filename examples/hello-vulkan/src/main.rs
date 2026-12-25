@@ -8,7 +8,9 @@ use cosplay_client_xdg_shell::XdgWmBaseGlobal;
 
 const VK_FORMAT: ash::vk::Format = ash::vk::Format::R8G8B8A8_UNORM;
 const DRM_FORMAT: drm_fourcc::DrmFourcc = drm_fourcc::DrmFourcc::Argb8888;
-const BUFFER_COUNT: usize = 2;
+
+const RENDER_WIDTH: u32 = 800;
+const RENDER_HEIGHT: u32 = 600;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -44,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Proper usage should provide a list where next device selected from the
     // feedback if first was not found.
-    let vk = VulkanHandle::new(main_tranche.device)?;
+    let mut vk = VulkanHandle::new(main_tranche.device)?;
 
     // Find modifiers supported by wayland.
     let wayland_modifiers = main_tranche
@@ -58,7 +60,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vk_modifiers = vk.filter_vulkan_modifiers();
 
     // Intersection of modifiers supported by wayland, vulkan, and the example.
-    let intersecting_modifiers = vk_modifiers.into_iter().filter(|modifier| wayland_modifiers.contains(modifier));
+    let intersecting_modifiers = vk_modifiers
+        .into_iter()
+        .filter(|modifier| wayland_modifiers.contains(modifier))
+        .collect::<Vec<_>>();
+
+    vk.create_image(&intersecting_modifiers)?;
 
     // let (toplevel, committed_buffer) = toplevel.attach(Some(buffer))?.commit()?;
 
@@ -71,6 +78,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+struct VulkanImageHandle {
+    image: ash::vk::Image,
+    device_memory: ash::vk::DeviceMemory,
+}
+
 struct VulkanHandle {
     entry: ash::Entry,
     instance: ash::Instance,
@@ -81,9 +93,67 @@ struct VulkanHandle {
 
     debug_instance: ash::ext::debug_utils::Instance,
     debug_callback: ash::vk::DebugUtilsMessengerEXT,
+
+    image_parts: Vec<VulkanImageHandle>,
 }
 
 impl VulkanHandle {
+    fn create_image(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
+        let extent = ash::vk::Extent3D { width: RENDER_WIDTH, height: RENDER_HEIGHT, depth: 1 };
+        let drm_mods = ash::vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(selected_modifiers);
+        let mut ext_image_create_info =
+            ash::vk::ExternalMemoryImageCreateInfo::default().handle_types(ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
+        ext_image_create_info.p_next = (&raw const drm_mods).cast();
+
+        let img_create_info = ash::vk::ImageCreateInfo::default()
+            .push_next(&mut ext_image_create_info)
+            // 2D type but 3d extent??
+            .image_type(ash::vk::ImageType::TYPE_2D)
+            .format(VK_FORMAT)
+            .extent(extent)
+            .mip_levels(1)
+            .array_layers(1)
+            .samples(ash::vk::SampleCountFlags::TYPE_1)
+            .tiling(ash::vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
+            .usage(ash::vk::ImageUsageFlags::STORAGE);
+
+        // SAFETY: Device points to an actual handle and has been created with at least one queue.
+        let image = unsafe { self.logical_device.create_image(&img_create_info, None) }?;
+
+        // SAFETY: Physical device points to a proper handle.
+        let physical_device_memory_properties = unsafe { self.instance.get_physical_device_memory_properties(self.physical_device) };
+
+        // SAFETY: Image and device handles valid, and image created from the corresponding device.
+        let image_memory_info = unsafe { self.logical_device.get_image_memory_requirements(image) };
+
+        let memory_type_index = (0..physical_device_memory_properties.memory_type_count)
+            .find(|memory_type_index| {
+                let memory_type_supported = image_memory_info.memory_type_bits & (1 << memory_type_index) == 1;
+
+                let memory_type_local = physical_device_memory_properties.memory_types[*memory_type_index as usize]
+                    .property_flags
+                    .contains(ash::vk::MemoryPropertyFlags::DEVICE_LOCAL);
+
+                memory_type_supported && memory_type_local
+            })
+            .ok_or("No suitable memory type found.")?;
+
+        let dedicated_alloc_info = ash::vk::MemoryDedicatedAllocateInfo::default().image(image);
+        let mut export_alloc_info =
+            ash::vk::ExportMemoryAllocateInfo::default().handle_types(ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
+        export_alloc_info.p_next = (&raw const dedicated_alloc_info).cast();
+        let alloc_info = ash::vk::MemoryAllocateInfo::default()
+            .memory_type_index(memory_type_index)
+            .allocation_size(image_memory_info.size)
+            .push_next(&mut export_alloc_info);
+
+        let device_memory = unsafe { self.logical_device.allocate_memory(&alloc_info, None) }?;
+
+        self.image_parts.push(VulkanImageHandle { image, device_memory });
+
+        Ok(())
+    }
+
     fn new(wayland_device: u64) -> Result<Self, Box<dyn std::error::Error>> {
         // SAFETY: Assuming "libvulkan.so" points to the vulkan loader.
         let entry = unsafe { ash::Entry::load() }?;
@@ -119,6 +189,7 @@ impl VulkanHandle {
             device_queue,
             debug_instance,
             debug_callback,
+            image_parts: Default::default(),
         })
     }
 
@@ -306,6 +377,16 @@ impl VulkanHandle {
 
 impl Drop for VulkanHandle {
     fn drop(&mut self) {
+        for image_part in &self.image_parts {
+            let VulkanImageHandle { image, device_memory } = image_part;
+
+            // SAFETY: Memory belongs to device, and no longer in use.
+            unsafe { self.logical_device.free_memory(*device_memory, None) };
+
+            // SAFETY: Image belongs to device.
+            unsafe { self.logical_device.destroy_image(*image, None) };
+        }
+
         // SAFETY: Child objects have been destroyed.
         unsafe { self.logical_device.destroy_device(None) };
         // SAFETY: Instance concurrently in use.
