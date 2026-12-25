@@ -2,8 +2,9 @@
 
 use cosplay_agent::geometry::{Dimensions, Rectangle};
 use cosplay_client_wayland::{
+    buffer::{Available, Buffer, BufferResize},
     compositor::{CompositorHandle, Empty},
-    shared_memory::{Available, ShmBuffer, ShmHandle},
+    shared_memory::{ShmBuffer, ShmHandle},
 };
 use cosplay_client_xdg_shell::{ToplevelHandle, ToplevelState, XdgWmBaseGlobal};
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
@@ -51,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     animate(toplevel, buffer).await
 }
 
-async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Available>) -> Result<(), Box<dyn std::error::Error>> {
+async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: Buffer<Available, ShmBuffer>) -> Result<(), Box<dyn std::error::Error>> {
     let mut timestamp = 0;
 
     loop {
@@ -59,7 +60,7 @@ async fn animate(mut surface: ToplevelHandle<Empty>, mut buffer: ShmBuffer<Avail
 
         fill(&mut buffer, timestamp_to_period(timestamp));
 
-        let Dimensions { width, height } = buffer.dimensions();
+        let Dimensions { width, height } = buffer.memory().current_size().dimensions();
 
         let pending_surface = surface.attach(Some(buffer))?;
 
@@ -103,14 +104,14 @@ fn timestamp_to_period(timestamp: u32) -> u8 {
     ((millisecond * 255) / PERIOD_MS) as u8
 }
 
-fn fill(buffer: &mut ShmBuffer<Available>, period: u8) {
+fn fill(buffer: &mut Buffer<Available, ShmBuffer>, period: u8) {
     use palette::IntoColor;
 
     let color: palette::Srgb = palette::Hsv::new_srgb(period, 190, 190).into_format().into_color();
     let (r, g, b) = color.into_components();
     let pixel_data = [lossy(b), lossy(g), lossy(r), 0xFF];
 
-    for chunk in buffer.as_mut_slice().as_chunks_mut::<PIXEL_DENSITY>().0 {
+    for chunk in buffer.memory_mut().as_mut_slice().as_chunks_mut::<PIXEL_DENSITY>().0 {
         *chunk = pixel_data;
     }
 

@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Dimensions { width: CatImage::WIDTH, height: CatImage::HEIGHT },
         PixelFormat::Argb8888,
     )?;
-    buffer.write(CatImage::BYTES);
+    buffer.memory_mut().write(CatImage::BYTES);
 
     // Display buffer. Dropping the assigned variables causes the corresponding
     // object destructors to be sent.

@@ -4,7 +4,7 @@ use cosplay_agent::geometry::Dimensions;
 use cosplay_protocols_wayland::wl_shm::PixelFormat;
 
 #[derive(Debug)]
-pub(crate) struct BufferSizeParameters {
+pub struct BufferSizeParameters {
     pub(crate) format: PixelFormat,
     // Derived from size.
     pub(crate) len: NonZeroUsize,
@@ -38,5 +38,19 @@ impl BufferSizeParameters {
         let len = NonZeroUsize::new(size as usize).ok_or(BufferSizeError::ZeroSized)?;
 
         Ok(Self { format, len, size, dimensions, stride })
+    }
+}
+
+impl BufferSizeParameters {
+    /// Returns `width * height * bytes_per_pixel`.
+    pub fn len(&self) -> usize {
+        self.len.get()
+    }
+
+    /// Get buffer dimensions.
+    ///
+    /// Use [`Self::len`] to get the total number of bytes in use.
+    pub fn dimensions(&self) -> Dimensions {
+        self.dimensions
     }
 }
