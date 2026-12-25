@@ -20,5 +20,5 @@ mod format_table;
 pub(crate) use format_table::FormatTable;
 pub use format_table::{FormatTableError, TrancheFormats, TrancheFormatsAppendError};
 
-pub mod params;
-pub(crate) use params::{LinuxDmaBufParams, Pending};
+mod params;
+pub use params::{AddParams, CreateBufferError, CreateParams, LinuxDmaBufParams, Pending, Ready};

@@ -128,6 +128,17 @@ impl TestDriver {
         inbound_tx.send(channel_message).expect("Object handle channel closed.");
     }
 
+    pub fn send_error<I>(&self, object_id: ObjectId<I>, code: u32, message: impl Into<String>) {
+        let channel_message = ObjectHandleMessage::Error { code, message: message.into() };
+
+        let inbound_tx = self
+            .inbound_map
+            .get(&object_id.as_opaque())
+            .expect("Object not registered in inbound map.");
+
+        inbound_tx.send(channel_message).expect("Object handle channel closed.");
+    }
+
     pub fn assert_queued_destructor_on_drop<M: Message + DecodeMessage, T>(&mut self, handle_id: ObjectId<M::Interface>, handle: T) {
         assert!(self.request_queue_rx.is_empty());
 
