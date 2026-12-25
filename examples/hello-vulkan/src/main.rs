@@ -13,7 +13,7 @@ use ash::vk::ImageAspectFlags;
 use cosplay_agent::geometry::Rectangle;
 use cosplay_client_linux_dmabuf::{LinuxDmaBuf, params::AddParams};
 use cosplay_client_wayland::compositor::CompositorHandle;
-use cosplay_client_xdg_shell::XdgWmBaseGlobal;
+use cosplay_client_xdg_shell::{ToplevelState, XdgWmBaseGlobal};
 use cosplay_protocols_linux_dmabuf::zwp_linux_buffer_params_v1::Flags;
 
 const VK_FORMAT: ash::vk::Format = ash::vk::Format::R8G8B8A8_UNORM;
@@ -76,23 +76,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Vec<_>>();
 
     let vk_image = vk.init_image(&intersecting_modifiers)?;
-    vk.record_command_buffer()?;
 
     let mut buffer = linux_dmabuf
         .create_params()?
         .add_plane(AddParams {
             fd: vk_image.drm_fd.clone(),
             offset: vk_image.offset as u32,
-            stride: vk_image.offset as u32,
+            stride: vk_image.stride as u32,
             modifier: vk_image.selected_modifier,
         })?
         .finish(cosplay_client_linux_dmabuf::params::CreateParams {
-            width: RENDER_HEIGHT,
-            height: RENDER_WIDTH,
+            width: RENDER_WIDTH,
+            height: RENDER_HEIGHT,
             format: DRM_FORMAT as u32,
             flags: Flags::empty(),
         })
         .await?;
+
+    vk.record_command_buffer()?;
 
     loop {
         // XXX: Assuming this blocks the entire thread, need to think how
@@ -114,13 +115,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .damage_buffer(Rectangle { x: 0, y: 0, width: RENDER_WIDTH as u16, height: RENDER_HEIGHT as u16 })?;
 
         let (empty_toplevel, committed_buffer) = pending_surface.commit()?;
-        buffer = committed_buffer.expect("Surface attached with null buffer.").release().await?;
         toplevel = empty_toplevel;
 
-        // XXX:
-        //     if let Some(ToplevelState::ShouldClose) = toplevel.try_next_state().await? {
-        //         break;
-        //     }
+        let mut release_future = Box::pin(committed_buffer.expect("Surface attached with null buffer.").release());
+
+        loop {
+            tokio::select! {
+                buffer_result = (&mut release_future) => {
+                    buffer = buffer_result?;
+                    break;
+                },
+                toplevel_result = toplevel.try_next_state() => {
+                    if let Some(ToplevelState::ShouldClose) = toplevel_result? {
+                        return Ok(());
+                    }
+                }
+            };
+        }
     }
 }
 
@@ -427,10 +438,13 @@ impl VulkanHandle {
         };
 
         let shader_module = {
-            // TODO: use include_bytes!()
-            let shader_code = &[0u32];
+            let shader_code = include_bytes!(concat!(env!("OUT_DIR"), "/clear.spv"));
 
-            let create_info = ash::vk::ShaderModuleCreateInfo::default().code(shader_code);
+            let create_info = ash::vk::ShaderModuleCreateInfo {
+                code_size: shader_code.len(),
+                p_code: shader_code.as_ptr().cast(),
+                ..Default::default()
+            };
 
             unsafe { logical_device.create_shader_module(&create_info, None) }?
         };
