@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (wm_base_handle, ping_pong_task) = registry_handle.bind::<XdgWmBaseGlobal>()?.into_parts();
     tokio::spawn(ping_pong_task.run());
 
-    let toplevel = wm_base_handle.create_toplevel(&compositor_handle).await?;
+    let mut toplevel = wm_base_handle.create_toplevel(&compositor_handle).await?;
     toplevel.set_title("hello-vulkan")?;
 
     let mut feedback_handle = linux_dmabuf.get_surface_feedback(toplevel.as_ref())?;
@@ -78,7 +78,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vk_image = vk.init_image(&intersecting_modifiers)?;
     vk.record_command_buffer()?;
 
-    let wl_buffer = linux_dmabuf
+    let mut buffer = linux_dmabuf
         .create_params()?
         .add_plane(AddParams {
             fd: vk_image.drm_fd.clone(),
@@ -107,15 +107,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             unsafe { vk.logical_device.queue_submit(vk.device_queue, &[submit_info], vk_image.fence) }?;
         }
 
-        // let pending_surface = toplevel.as_ref().attach(buffer).attach(Some(buffer))?;
+        let pending_surface = toplevel.attach(Some(buffer))?;
 
-        // pending_surface
-        //     .as_ref()
-        //     .damage_buffer(Rectangle { x: 0, y: 0, width: RENDER_WIDTH as u16, height:
-        // RENDER_HEIGHT as u16 })?;
+        pending_surface
+            .as_ref()
+            .damage_buffer(Rectangle { x: 0, y: 0, width: RENDER_WIDTH as u16, height: RENDER_HEIGHT as u16 })?;
 
-        // let (empty_toplevel, committed_buffer) = pending_surface.commit()?;
+        let (empty_toplevel, committed_buffer) = pending_surface.commit()?;
+        buffer = committed_buffer.expect("Surface attached with null buffer.").release().await?;
+        toplevel = empty_toplevel;
 
+        // XXX:
         //     if let Some(ToplevelState::ShouldClose) = toplevel.try_next_state().await? {
         //         break;
         //     }
@@ -128,7 +130,6 @@ struct VulkanImageHandle<'d> {
     device_memory: ash::vk::DeviceMemory,
 
     fence: ash::vk::Fence,
-    held: bool,
 
     selected_modifier: u64,
     offset: u64,
@@ -301,7 +302,6 @@ impl VulkanHandle {
             image_view,
             device_memory,
             fence,
-            held: false,
             selected_modifier,
             offset: image_layout.offset,
             stride: image_layout.row_pitch,

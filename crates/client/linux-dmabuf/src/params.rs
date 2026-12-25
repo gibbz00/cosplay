@@ -4,6 +4,7 @@
 use std::{marker::PhantomData, os::fd::OwnedFd, sync::Arc};
 
 use cosplay_client_core::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
+use cosplay_client_wayland::buffer::{Available, Buffer};
 use cosplay_codec::Interface;
 use cosplay_protocols_linux_dmabuf::zwp_linux_buffer_params_v1::{self, ZwpLinuxBufferParamsV1, ZwpLinuxBufferParamsV1Event};
 use cosplay_protocols_wayland::wl_buffer::WlBuffer;
@@ -93,12 +94,16 @@ pub enum CreateError {
     Failed(BufferedErrors),
 }
 
+pub struct LinuxDrmBuffer {
+    _priv: (),
+}
+
 impl LinuxDmaBufParams<Ready> {
-    // TODO: return a wrapped wl_buffer?
     // TODO: document why create_immed isn't exposed
     // TODO: document cancel safety of returned errors
     // TODO: Document why self is consumed to prevent create from being called multiple times.
-    pub async fn finish(mut self, params: CreateParams) -> Result<ObjectHandle<WlBuffer>, CreateError> {
+    // TODO: return a wrapped wl_buffer?
+    pub async fn finish(mut self, params: CreateParams) -> Result<Buffer<Available, LinuxDrmBuffer>, CreateError> {
         let CreateParams { width, height, format, flags } = params;
 
         self.handle.request().enqueue(zwp_linux_buffer_params_v1::Create {
@@ -118,6 +123,9 @@ impl LinuxDmaBufParams<Ready> {
                             .request()
                             // `WlBuffer` frozen to version 1.
                             .register_object(created.buffer, WlBuffer::VERSION)
+                            .map(|raw_buffer|
+                                // SAFETY: Buffer has not been committed to the server.
+                                unsafe { Buffer::from_parts(raw_buffer, LinuxDrmBuffer { _priv: () }) })
                             // Technically not a request error. Just don't
                             // see the need to create another enum variant.
                             .ok_or(RequestError::MediatorDown.into());

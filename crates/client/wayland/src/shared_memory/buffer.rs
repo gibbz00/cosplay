@@ -1,43 +1,25 @@
-use std::marker::PhantomData;
-
-use cosplay_agent::geometry::Dimensions;
-use cosplay_client_core::{ObjectEventsError, ObjectHandle, RequestError, ScopedObjectHandle};
-use cosplay_codec::ObjectId;
+use cosplay_client_core::{ObjectHandle, RequestError, ScopedObjectHandle};
 use cosplay_protocols_wayland::{
-    wl_buffer::{self, WlBuffer},
+    wl_buffer::WlBuffer,
     wl_shm_pool::{self, CreateBuffer, WlShmPool},
 };
 
 use crate::*;
 
-/// Type state marker for [`ShmBuffer`].
-pub struct Committed {
-    _priv: (),
-}
-
-/// Type state marker for [`ShmBuffer`].
-pub struct Available {
-    _priv: (),
-}
-
-/// Type-safe wrapper for reading and writing to shared memory buffers.
-///
-/// Coordinates interactions with `wl_shm_pool`, and `wl_buffer`.
+// XXX: Any reference to `Self` should only be exposed from `Buffer<Available>` methods.
+/// Coordinates interactions with `wl_shm_pool`.
 ///
 /// Created with [`ShmHandle::create_shm_buffer`].
 ///
 /// Drop will both queue a [`wl_shm::Release`](cosplay_protocols_wayland::wl_shm::Release) request in
 /// addition to performing a local `munmap`.
-pub struct ShmBuffer<S> {
-    state_marker: PhantomData<S>,
-
-    size: BufferSizeParameters,
+#[derive(Debug)]
+pub struct ShmBuffer {
+    current_size: BufferSizeParameters,
 
     pool_handle: ScopedObjectHandle<WlShmPool>,
-    /// Buffer can safely be destroyed before compositor is done with processing the a surface
-    /// commit as long as ShmRegion isn't taken and used for something else.
-    buffer_handle: ScopedObjectHandle<WlBuffer>,
-    /// NB: Region length may be larger than current dimensions * bytes per pixel.
+
+    /// NB: Region length may be larger than current_size len.
     ///
     /// # Safety
     ///
@@ -47,62 +29,9 @@ pub struct ShmBuffer<S> {
     region: ShmRegion,
 }
 
-// WORKAROUND: avoid Debug bounds on S which comes with std derive.
-impl<S> std::fmt::Debug for ShmBuffer<S> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ShmBuffer")
-            .field("state_marker", &self.state_marker)
-            .field("size", &self.size)
-            .field("pool_handle", &self.pool_handle)
-            .field("buffer_handle", &self.buffer_handle)
-            .field("region", &self.region)
-            .finish()
-    }
-}
-
-impl<S> ShmBuffer<S> {
-    pub(crate) fn id(&self) -> ObjectId<WlBuffer> {
-        self.buffer_handle.id()
-    }
-
-    /// Returns `width * height * bytes_per_pixel`.
-    // Never empty since ShmRegion::new requires len of NonZeroUsize.
-    #[expect(clippy::len_without_is_empty)]
-    pub fn len(&self) -> usize {
-        self.size.len.get()
-    }
-
-    /// Get buffer dimensions.
-    ///
-    /// Use [`ShmBuffer::len`] to get the total number of bytes in use.
-    pub fn dimensions(&self) -> Dimensions {
-        self.size.dimensions
-    }
-}
-
-impl ShmBuffer<Available> {
-    pub(super) fn new(
-        size: BufferSizeParameters,
-        pool_handle: ScopedObjectHandle<WlShmPool>,
-        region: ShmRegion,
-    ) -> Result<Self, RequestError> {
-        let buffer_handle = Self::create_buffer_request(&pool_handle, &size)?;
-        Ok(Self::from_parts(size, pool_handle, buffer_handle, region))
-    }
-
-    fn from_parts(
-        size: BufferSizeParameters,
-        pool_handle: ScopedObjectHandle<WlShmPool>,
-        buffer_handle: ObjectHandle<WlBuffer>,
-        region: ShmRegion,
-    ) -> Self {
-        Self {
-            state_marker: PhantomData,
-            size,
-            pool_handle,
-            buffer_handle: buffer_handle.into(),
-            region,
-        }
+impl ShmBuffer {
+    pub(super) fn from_parts(pool_handle: ObjectHandle<WlShmPool>, current_size: BufferSizeParameters, region: ShmRegion) -> Self {
+        Self { current_size, pool_handle: pool_handle.into(), region }
     }
 
     pub(super) fn create_buffer_request(
@@ -118,113 +47,78 @@ impl ShmBuffer<Available> {
             format: size.format.into(),
         })
     }
-
-    /// Expected to only be called in [`SurfaceHandle::<Pending>::commit`].
-    pub(crate) fn committed(self) -> ShmBuffer<Committed> {
-        let Self { size, pool_handle, buffer_handle, region, .. } = self;
-        ShmBuffer { state_marker: PhantomData, size, pool_handle, buffer_handle, region }
-    }
 }
 
-/// Mutable access to the shared memory region.
-///
-/// # Safety
-///
-/// Server should only read from buffer if the buffer is committed. This
-/// invariant is ensured by returning said buffer as `Shmbuffer<Committed>` from
-/// `SurfaceHandle::commit`. Conversely, `ShmBuffer<Available>` represents a
-/// state in which the client can expect exclusive read write to the internally
-/// held shared memory mapped region.
-impl ShmBuffer<Available> {
+impl ShmBuffer {
+    /// Get the current size of the buffer. This size may be smaller than the
+    /// size of the underlying memory region.
+    pub fn current_size(&self) -> &BufferSizeParameters {
+        &self.current_size
+    }
+
     /// # Panics
     ///
     /// Panics if `src.len()` > `self.len()`.
     pub fn write(&mut self, src: &[u8]) {
-        // SAFETY: See safety section of implementation block comment.
+        // SAFETY: ShmBufferMemory should only be exposed by an available buffer.
         unsafe { self.region.write(src) };
     }
 
     /// Get a mutable reference for safe buffer reads and writes.
     pub fn as_mut_slice(&mut self) -> &mut [u8] {
-        // In case of buffer shrinks.
-        let len = self.len();
-
-        // SAFETY: See safety section of implementation block comment.
+        // SAFETY: ShmBufferMemory should only be exposed by an available buffer.
         let slice = unsafe { self.region.as_mut_slice() };
 
-        &mut slice[..len]
+        // Do not return entire underlying region in case of buffer shrinks.
+        &mut slice[..self.current_size.len()]
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ShmMemoryResizeError {
+    #[error("Failed to forward pool resize request: {0}")]
+    ResizeRequest(RequestError),
+    #[error("Failed to forward buffer create request: {0}")]
+    CreateRequest(RequestError),
+    #[error("Failed to perform memory remap: {0}")]
+    MemoryRemap(#[from] std::io::Error),
+}
+
+impl BufferResize for ShmBuffer {
+    type Error = ShmMemoryResizeError;
+
+    fn current_size(&self) -> &BufferSizeParameters {
+        &self.current_size
     }
 
-    /// Takes ownership of self to prevent the buffer from being reused in a semi-broken state in
-    /// case of an resize error.
-    //
-    // IMPROVEMENT: Support changing pixel format on resize? Would require
-    // re-check of supported formats from wl_shm. (Using an additional resize
-    // which takes shm by reference?)
-    pub fn resize(mut self, dimensions: Dimensions) -> Result<Self, BufferResizeError> {
-        if self.size.dimensions == dimensions {
-            return Ok(self);
-        }
-
-        // NB: Do not continue if destroy fails. Unscope therefore
-        // the object to send a singular *fallible* destroy request.
-        self.buffer_handle
-            .unscope()
-            .request()
-            .enqueue(wl_buffer::Destroy)
-            .map_err(BufferResizeError::DestroyRequest)?;
-
-        let new_size = BufferSizeParameters::new(dimensions, self.size.format)?;
+    fn resize(&mut self, new_size: BufferSizeParameters) -> Result<ObjectHandle<WlBuffer>, Self::Error> {
+        // FIXME: update self.current_len
 
         // shm_pool::resize: "This request can only be used to make the pool bigger."
-        if self.region.len() < new_size.len.get() {
-            // SAFETY: See safety section of implementation block comment.
-            unsafe { self.region.resize(new_size.len)? };
+        if self.region.len() < new_size.len() {
+            // SAFETY: resize only through an buffer which is available.
+            unsafe { self.region.resize(new_size.len) }?;
 
             // TODO: Force sync to prevent client read/writes before server has finished mremap?
             self.pool_handle
                 .request()
                 .enqueue(wl_shm_pool::Resize { size: new_size.size })
-                .map_err(BufferResizeError::ResizeRequest)?;
+                .map_err(ShmMemoryResizeError::ResizeRequest)?;
         }
 
-        Self::new(new_size, self.pool_handle, self.region).map_err(BufferResizeError::CreateRequest)
+        let buffer = Self::create_buffer_request(&self.pool_handle, &self.current_size).map_err(ShmMemoryResizeError::CreateRequest)?;
+
+        self.current_size = new_size;
+
+        Ok(buffer)
     }
-}
-
-impl ShmBuffer<Committed> {
-    /// Wait for a committed buffer to be released by the server, for it to then
-    /// be available for making reads and writes to.
-    // FIXME: Return commit buffer back if event error?
-    pub async fn release(mut self) -> Result<ShmBuffer<Available>, ObjectEventsError> {
-        // wl_buffer interface is frozen to one event, no need to match on them.
-        self.buffer_handle.event().recv().await?;
-
-        let Self { size, pool_handle, buffer_handle, region, .. } = self;
-        Ok(ShmBuffer { state_marker: PhantomData, size, pool_handle, buffer_handle, region })
-    }
-}
-
-/// Error returned from [`ShmBuffer::resize`].
-#[derive(Debug, thiserror::Error)]
-#[allow(missing_docs)]
-pub enum BufferResizeError {
-    #[error("Failed to forward buffer destroy request: {0}")]
-    DestroyRequest(RequestError),
-    #[error("Failed to forward pool resize request: {0}")]
-    ResizeRequest(RequestError),
-    #[error("Failed to forward buffer create request: {0}")]
-    CreateRequest(RequestError),
-    #[error("Invalid buffer size parameters provided: {0}")]
-    SizeError(#[from] BufferSizeError),
-    #[error("Failed to perform memory remap: {0}")]
-    MemoryRemap(#[from] std::io::Error),
 }
 
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroUsize;
 
+    use cosplay_agent::geometry::Dimensions;
     use cosplay_client_core::TestDriver;
     use cosplay_protocols_wayland::{
         wl_buffer,
@@ -258,13 +152,14 @@ mod tests {
 
         let size = BufferSizeParameters::new(Dimensions { width: 1, height: 1 }, PixelFormat::Argb8888).unwrap();
 
-        let shm_buffer = ShmBuffer::from_parts(size, wl_shm_pool.into(), wl_buffer, shm_ptr);
+        let memory = ShmBuffer::from_parts(wl_shm_pool, size, shm_ptr);
+        let buffer = unsafe { Buffer::from_parts(wl_buffer, memory) };
 
-        drop(shm_buffer);
+        drop(buffer);
 
         driver.assert_outbound_request::<CreateBuffer>(pool_id);
-        driver.assert_outbound_request::<wl_shm_pool::Destroy>(pool_id);
         driver.assert_outbound_request::<wl_buffer::Destroy>(buffer_id);
+        driver.assert_outbound_request::<wl_shm_pool::Destroy>(pool_id);
     }
 
     #[test]
@@ -291,20 +186,20 @@ mod tests {
             .unwrap();
 
         let shm_ptr = ShmRegion::new(NonZeroUsize::new(total_0).unwrap()).unwrap();
-
         let size = BufferSizeParameters::new(Dimensions { width: width_0 as u16, height: height_0 as u16 }, PixelFormat::Argb8888).unwrap();
 
-        let mut shm_buffer = ShmBuffer::from_parts(size, wl_shm_pool.into(), wl_buffer, shm_ptr);
+        let memory = ShmBuffer::from_parts(wl_shm_pool, size, shm_ptr);
+        let mut buffer = unsafe { Buffer::from_parts(wl_buffer, memory) };
 
-        assert_eq!(total_0, shm_buffer.len());
-        assert_eq!(total_0, shm_buffer.as_mut_slice().len());
-        assert_eq!(total_0, shm_buffer.region.len());
+        assert_eq!(total_0, buffer.memory().current_size.len());
+        assert_eq!(total_0, buffer.memory_mut().as_mut_slice().len());
+        assert_eq!(total_0, buffer.memory().region.len());
 
-        let mut shm_buffer = shm_buffer.resize(Dimensions { width: 10, height: 10 }).unwrap();
+        let mut buffer = buffer.resize(Dimensions { width: 10, height: 10 }).unwrap();
 
-        assert_eq!(total_1, shm_buffer.len());
-        assert_eq!(total_1, shm_buffer.as_mut_slice().len());
-        assert_eq!(total_1, shm_buffer.region.len());
+        assert_eq!(total_1, buffer.memory().current_size.len());
+        assert_eq!(total_1, buffer.memory_mut().as_mut_slice().len());
+        assert_eq!(total_1, buffer.memory().region.len());
     }
 
     #[test]
@@ -333,19 +228,20 @@ mod tests {
 
         let size = BufferSizeParameters::new(Dimensions { width: width_0 as u16, height: height_0 as u16 }, PixelFormat::Argb8888).unwrap();
 
-        let mut shm_buffer = ShmBuffer::from_parts(size, wl_shm_pool.into(), wl_buffer, shm_ptr);
+        let memory = ShmBuffer::from_parts(wl_shm_pool, size, shm_ptr);
+        let mut buffer = unsafe { Buffer::from_parts(wl_buffer, memory) };
 
-        assert_eq!(total_0, shm_buffer.len());
-        assert_eq!(total_0, shm_buffer.as_mut_slice().len());
-        assert_eq!(total_0, shm_buffer.region.len());
+        assert_eq!(total_0, buffer.memory().current_size.len());
+        assert_eq!(total_0, buffer.memory_mut().as_mut_slice().len());
+        assert_eq!(total_0, buffer.memory().region.len());
 
-        let mut shm_buffer = shm_buffer.resize(Dimensions { width: 1, height: 1 }).unwrap();
+        let mut buffer = buffer.resize(Dimensions { width: 1, height: 1 }).unwrap();
 
         // Updates buffer size.
-        assert_eq!(4, shm_buffer.len());
+        assert_eq!(4, buffer.memory().current_size.len());
         // And does not return the entire backing slice.
-        assert_eq!(4, shm_buffer.as_mut_slice().len());
+        assert_eq!(4, buffer.memory_mut().as_mut_slice().len());
         // But backing memory map still remains unaffected.
-        assert_eq!(total_0, shm_buffer.region.len());
+        assert_eq!(total_0, buffer.memory().region.len());
     }
 }

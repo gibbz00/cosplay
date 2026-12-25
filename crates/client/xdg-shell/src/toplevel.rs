@@ -3,9 +3,9 @@ use std::{collections::HashSet, hash::Hash};
 use cosplay_agent::geometry::Dimensions;
 use cosplay_client_core::{ObjectEventsError, RequestError, ScopedObjectHandle};
 use cosplay_client_wayland::{
+    buffer::{Available, Buffer, Committed},
     compositor::{CompositorHandle, Empty, Pending, SurfaceHandle},
     seat::SeatHandle,
-    shared_memory::{Available, Committed, ShmBuffer},
 };
 use cosplay_codec::Enumeration;
 use cosplay_protocols_xdg_shell::{
@@ -107,7 +107,7 @@ impl ToplevelHandle<Empty> {
 
     /// Attach a buffer to the internally held wl_surface using
     /// [`cosplay_protocols_wayland::wl_surface::Attach`].
-    pub fn attach(self, buffer: Option<ShmBuffer<Available>>) -> Result<ToplevelHandle<Pending>, RequestError> {
+    pub fn attach<M>(self, buffer: Option<Buffer<Available, M>>) -> Result<ToplevelHandle<Pending<M>>, RequestError> {
         let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
         let wayland_surface_handle = wayland_surface_handle.attach(buffer)?;
@@ -116,10 +116,10 @@ impl ToplevelHandle<Empty> {
     }
 }
 
-impl ToplevelHandle<Pending> {
+impl<M> ToplevelHandle<Pending<M>> {
     /// Commit the attached buffer to the internally held wl_surface using
     /// [`cosplay_protocols_wayland::wl_surface::Commit`].
-    pub fn commit(self) -> Result<(ToplevelHandle<Empty>, Option<ShmBuffer<Committed>>), RequestError> {
+    pub fn commit(self) -> Result<(ToplevelHandle<Empty>, Option<Buffer<Committed, M>>), RequestError> {
         let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 
         let (surface, buffer) = wayland_surface_handle.commit()?;

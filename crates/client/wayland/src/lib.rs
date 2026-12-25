@@ -11,6 +11,9 @@
 pub mod shared_memory;
 pub(crate) use shared_memory::*;
 
+pub mod buffer;
+pub(crate) use buffer::*;
+
 pub mod compositor;
 pub(crate) use compositor::*;
 

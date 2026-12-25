@@ -11,14 +11,14 @@ pub struct Empty {
 }
 
 /// Type-state marker for [`SurfaceHandle`].
-pub struct Pending {
+pub struct Pending<M> {
     /// Important to store a handle which is equal to or exceeds the lifetime of
     /// the buffer in order to avoid a destroy request on drop.
     ///
     /// "If a pending wl_buffer has been destroyed, the result is not
     /// specified... Clients seeking to maximise compatibility should not
     /// destroy pending buffers..."
-    buffer: Option<ShmBuffer<Available>>,
+    buffer: Option<Buffer<Available, M>>,
 }
 
 /// Handle to a `wl_surface` instance.
@@ -52,9 +52,9 @@ impl SurfaceHandle<Empty> {
 
     /// Attach an available buffer to a surface and put it in a pending commit state.
     // FIXME: Return buffer if operation failed?
-    pub fn attach(self, buffer: Option<ShmBuffer<Available>>) -> Result<SurfaceHandle<Pending>, RequestError> {
+    pub fn attach<M>(self, buffer: Option<Buffer<Available, M>>) -> Result<SurfaceHandle<Pending<M>>, RequestError> {
         self.inner.request().enqueue(wl_surface::Attach {
-            buffer: buffer.as_ref().map(ShmBuffer::id),
+            buffer: buffer.as_ref().map(Buffer::id),
             // See official `wl_surface::attach` for why x and y should be set
             // to zero. (Deprecated in favor of wl_surface::offset.)
             x: 0,
@@ -74,17 +74,17 @@ impl SurfaceHandle<Empty> {
     }
 }
 
-impl SurfaceHandle<Pending> {
+impl<M> SurfaceHandle<Pending<M>> {
     /// Commit the surface and put it back in an empty state.
     ///
     /// No buffer is returned if no buffer was provided to [SurfaceHandle::attach].
     // FIXME: Return buffer if operation failed?
-    pub fn commit(self) -> Result<(SurfaceHandle<Empty>, Option<ShmBuffer<Committed>>), RequestError> {
+    pub fn commit(self) -> Result<(SurfaceHandle<Empty>, Option<Buffer<Committed, M>>), RequestError> {
         self.inner.request().enqueue(wl_surface::Commit)?;
 
         let this = SurfaceHandle { state: Empty { _priv: () }, inner: self.inner };
 
-        let buffer = self.state.buffer.map(ShmBuffer::committed);
+        let buffer = self.state.buffer.map(Buffer::committed);
 
         Ok((this, buffer))
     }

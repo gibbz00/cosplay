@@ -118,7 +118,11 @@ impl ShmHandle {
     ///     Ok(())
     /// }
     /// ````
-    pub fn create_shm_buffer(&self, dimensions: Dimensions, format: PixelFormat) -> Result<ShmBuffer<Available>, CreateShmBufferError> {
+    pub fn create_shm_buffer(
+        &self,
+        dimensions: Dimensions,
+        format: PixelFormat,
+    ) -> Result<Buffer<Available, ShmBuffer>, CreateShmBufferError> {
         if !self.supported_formats.contains(&format) {
             return Err(CreateShmBufferError::UnsupportedPixelFormat);
         }
@@ -133,7 +137,15 @@ impl ShmHandle {
             .init_subobject(|id| wl_shm::CreatePool { id, fd: shm_region.clone_fd(), size: size_parameters.size })
             .map_err(CreateShmBufferError::CreatePool)?;
 
-        ShmBuffer::new(size_parameters, raw_pool_handle.into(), shm_region).map_err(CreateShmBufferError::CreateBuffer)
+        let raw_buffer =
+            ShmBuffer::create_buffer_request(&raw_pool_handle, &size_parameters).map_err(CreateShmBufferError::CreateBuffer)?;
+
+        let memory = ShmBuffer::from_parts(raw_pool_handle, size_parameters, shm_region);
+
+        // SAFETY: Buffer has not yet been committed to any server.
+        let buffer = unsafe { Buffer::from_parts(raw_buffer, memory) };
+
+        Ok(buffer)
     }
 }
 
@@ -220,11 +232,11 @@ mod tests {
         let buffer = shm_handle
             .create_shm_buffer(Dimensions { width: 2, height: 2 }, PixelFormat::Argb8888)
             .unwrap();
-        assert_eq!(2 * 2 * 4, buffer.len());
+        assert_eq!(2 * 2 * 4, buffer.memory().current_size().len());
 
         let buffer = shm_handle
             .create_shm_buffer(Dimensions { width: 2, height: 2 }, PixelFormat::Y8)
             .unwrap();
-        assert_eq!(2 * 2, buffer.len());
+        assert_eq!(2 * 2, buffer.memory().current_size().len());
     }
 }
