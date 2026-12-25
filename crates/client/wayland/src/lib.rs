@@ -8,11 +8,11 @@
 //! [core wayland protocol]: <https://wayland.app/protocols/wayland>
 //! [examples]: <https://github.com/gibbz00/cosplay/tree/main/examples>
 
-pub mod shared_memory;
-pub(crate) use shared_memory::*;
-
 pub mod buffer;
 pub(crate) use buffer::*;
+
+pub mod shared_memory;
+pub(crate) use shared_memory::*;
 
 pub mod compositor;
 pub(crate) use compositor::*;

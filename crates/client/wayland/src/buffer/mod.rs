@@ -1,3 +1,5 @@
+//! Items for working with `wl_buffer`.
+
 mod core;
 pub use core::{Available, Buffer, Committed};
 

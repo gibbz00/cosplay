@@ -69,10 +69,12 @@ impl<M> Buffer<Available, M> {
 /// in which the client can expect exclusive read write to the underlying memory
 /// region.
 impl<M> Buffer<Available, M> {
+    /// Returns a reference to the backing memory of the buffer.
     pub fn memory(&self) -> &M {
         &self.memory
     }
 
+    /// Returns a mutable reference to the backing memory of the buffer.
     pub fn memory_mut(&mut self) -> &mut M {
         &mut self.memory
     }

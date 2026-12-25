@@ -79,6 +79,7 @@ impl<M> SurfaceHandle<Pending<M>> {
     ///
     /// No buffer is returned if no buffer was provided to [SurfaceHandle::attach].
     // FIXME: Return buffer if operation failed?
+    #[expect(clippy::type_complexity)]
     pub fn commit(self) -> Result<(SurfaceHandle<Empty>, Option<Buffer<Committed, M>>), RequestError> {
         self.inner.request().enqueue(wl_surface::Commit)?;
 
