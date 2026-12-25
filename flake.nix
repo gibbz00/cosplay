@@ -40,7 +40,10 @@
                 rustup
               ]
               # For vulkan example
-              ++ [ vulkan-loader ];
+              ++ [
+                vulkan-loader
+                shader-slang
+              ];
 
             LD_LIBRARY_PATH =
               with pkgs;

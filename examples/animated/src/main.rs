@@ -2,7 +2,7 @@
 
 use cosplay_agent::geometry::{Dimensions, Rectangle};
 use cosplay_client_wayland::{
-    buffer::{Available, Buffer, BufferResize},
+    buffer::{Available, Buffer},
     compositor::{CompositorHandle, Empty},
     shared_memory::{ShmBuffer, ShmHandle},
 };
