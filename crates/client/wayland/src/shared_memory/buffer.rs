@@ -92,8 +92,6 @@ impl BufferResize for ShmBuffer {
     }
 
     fn resize(&mut self, new_size: BufferSizeParameters) -> Result<ObjectHandle<WlBuffer>, Self::Error> {
-        // FIXME: update self.current_len
-
         // shm_pool::resize: "This request can only be used to make the pool bigger."
         if self.region.len() < new_size.len() {
             // SAFETY: resize only through an buffer which is available.

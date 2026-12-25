@@ -18,7 +18,7 @@ struct Cell {
     modifier: u64,
 }
 
-/// Returned from a failure in creating a [`FormatTable`].
+/// Returned from a failure in creating a format table from the corresponding feedback event.
 #[derive(Debug, thiserror::Error)]
 #[allow(missing_docs)]
 pub enum FormatTableError {

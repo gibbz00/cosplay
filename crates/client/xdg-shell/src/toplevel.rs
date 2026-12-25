@@ -119,6 +119,7 @@ impl ToplevelHandle<Empty> {
 impl<M> ToplevelHandle<Pending<M>> {
     /// Commit the attached buffer to the internally held wl_surface using
     /// [`cosplay_protocols_wayland::wl_surface::Commit`].
+    #[expect(clippy::type_complexity)]
     pub fn commit(self) -> Result<(ToplevelHandle<Empty>, Option<Buffer<Committed, M>>), RequestError> {
         let Self { wayland_surface: wayland_surface_handle, toplevel, xdg_surface } = self;
 

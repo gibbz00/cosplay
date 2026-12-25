@@ -4,6 +4,11 @@ use cosplay_protocols_linux_dmabuf::zwp_linux_dmabuf_v1::{self, ZwpLinuxDmabufV1
 
 use crate::*;
 
+/// Global entry-point for working with the Linux DMABUF extension.
+///
+/// Created with  [RegistryHandle::bind].
+///
+/// [RegistryHandle::bind]: cosplay_client_core::RegistryHandle::bind
 pub struct LinuxDmaBuf {
     handle: ScopedObjectHandle<ZwpLinuxDmabufV1>,
 }

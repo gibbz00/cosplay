@@ -3,11 +3,17 @@ use cosplay_protocols_wayland::wl_buffer::WlBuffer;
 
 use crate::*;
 
+/// Implemented on the Memory type parameter of [`Buffer`].
 pub trait BufferResize {
+    /// Error caused by [`Self::resize`].
     type Error: 'static + std::error::Error;
 
+    /// Return the current size of the buffer. This may be smaller than the backing memory.
     fn current_size(&self) -> &BufferSizeParameters;
 
+    /// Resize the backing memory, and return a new buffer handle of the new size.
+    ///
+    /// Called by [`Buffer::resize`]
     fn resize(&mut self, new_size: BufferSizeParameters) -> Result<ObjectHandle<WlBuffer>, Self::Error>;
 }
 
