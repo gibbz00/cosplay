@@ -11,7 +11,7 @@ use std::{
 
 use ash::vk::ImageAspectFlags;
 use cosplay_agent::geometry::Rectangle;
-use cosplay_client_linux_dmabuf::{LinuxDmaBuf, params::AddParams};
+use cosplay_client_linux_dmabuf::{AddParams, CreateParams, LinuxDmaBuf};
 use cosplay_client_wayland::compositor::CompositorHandle;
 use cosplay_client_xdg_shell::{ToplevelState, XdgWmBaseGlobal};
 use cosplay_protocols_linux_dmabuf::zwp_linux_buffer_params_v1::Flags;
@@ -34,8 +34,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Sync roundtrip to ensure that all globals have been advertised.
     sync_handle.sync().await?;
 
-    let linux_dmabuf = registry_handle.bind::<LinuxDmaBuf>()?;
-
     // Prepare surface.
     let compositor_handle = registry_handle.bind::<CompositorHandle>()?;
 
@@ -44,6 +42,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut toplevel = wm_base_handle.create_toplevel(&compositor_handle).await?;
     toplevel.set_title("hello-vulkan")?;
+
+    let linux_dmabuf = registry_handle.bind::<LinuxDmaBuf>()?;
 
     let mut feedback_handle = linux_dmabuf.get_surface_feedback(toplevel.as_ref())?;
     let feedback = feedback_handle.get_all().await?;
@@ -85,7 +85,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             stride: vk_image.stride as u32,
             modifier: vk_image.selected_modifier,
         })?
-        .finish(cosplay_client_linux_dmabuf::params::CreateParams {
+        .create_buffer(CreateParams {
             width: RENDER_WIDTH,
             height: RENDER_HEIGHT,
             format: DRM_FORMAT as u32,

@@ -39,6 +39,9 @@ impl LinuxDmaBuf {
             .map(LinuxDmaBufFeedback::new)
     }
 
+    /// Wrapper for [`zwp_linux_dmabuf_v1::CreateParams`].
+    ///
+    /// See [`LinuxDmaBufParams`] for more info.
     pub fn create_params(&self) -> Result<LinuxDmaBufParams<Pending>, RequestError> {
         self.handle
             .request()
