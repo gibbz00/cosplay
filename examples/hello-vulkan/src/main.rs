@@ -1,7 +1,13 @@
 //! `cosplay` adaptation of <https://github.com/emersion/hello-wayland>
 
-use std::{borrow::Cow, collections::HashSet, ffi::CStr};
+use std::{
+    borrow::Cow,
+    collections::HashSet,
+    ffi::CStr,
+    os::fd::{FromRawFd, OwnedFd},
+};
 
+use ash::vk::ImageAspectFlags;
 use cosplay_client_linux_dmabuf::LinuxDmaBuf;
 use cosplay_client_wayland::compositor::CompositorHandle;
 use cosplay_client_xdg_shell::XdgWmBaseGlobal;
@@ -82,6 +88,9 @@ struct VulkanImageHandle {
     image: ash::vk::Image,
     device_memory: ash::vk::DeviceMemory,
     selected_modifier: u64,
+    offset: u64,
+    stride: u64,
+    drm_fd: OwnedFd,
 }
 
 struct VulkanHandle {
@@ -100,9 +109,10 @@ struct VulkanHandle {
 
 impl VulkanHandle {
     fn create_image(&mut self, selected_modifiers: &[u64]) -> Result<(), Box<dyn std::error::Error>> {
+        const EXTERNAL_MEMORY_TYPE_FLAGS: ash::vk::ExternalMemoryHandleTypeFlags = ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
+
         let drm_mods = ash::vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(selected_modifiers);
-        let mut ext_image_create_info =
-            ash::vk::ExternalMemoryImageCreateInfo::default().handle_types(ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
+        let mut ext_image_create_info = ash::vk::ExternalMemoryImageCreateInfo::default().handle_types(EXTERNAL_MEMORY_TYPE_FLAGS);
         ext_image_create_info.p_next = (&raw const drm_mods).cast();
 
         let img_create_info = ash::vk::ImageCreateInfo::default()
@@ -140,8 +150,7 @@ impl VulkanHandle {
             .ok_or("No suitable memory type found.")?;
 
         let dedicated_alloc_info = ash::vk::MemoryDedicatedAllocateInfo::default().image(image);
-        let mut export_alloc_info =
-            ash::vk::ExportMemoryAllocateInfo::default().handle_types(ash::vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
+        let mut export_alloc_info = ash::vk::ExportMemoryAllocateInfo::default().handle_types(EXTERNAL_MEMORY_TYPE_FLAGS);
         export_alloc_info.p_next = (&raw const dedicated_alloc_info).cast();
         let alloc_info = ash::vk::MemoryAllocateInfo::default()
             .memory_type_index(memory_type_index)
@@ -153,6 +162,7 @@ impl VulkanHandle {
         // SAFETY: See vkBindImageMemory "Valid Usage" doc section.
         unsafe { self.logical_device.bind_image_memory(image, device_memory, 0) }?;
 
+        // TODO: Can this be done directly after image creation?
         let selected_modifier = {
             let mut props = ash::vk::ImageDrmFormatModifierPropertiesEXT::default();
             let drm_device = ash::ext::image_drm_format_modifier::Device::new(&self.instance, &self.logical_device);
@@ -160,7 +170,29 @@ impl VulkanHandle {
             props.drm_format_modifier
         };
 
-        self.image_parts.push(VulkanImageHandle { image, device_memory, selected_modifier });
+        let image_layout = {
+            let subresource = ash::vk::ImageSubresource::default().aspect_mask(ImageAspectFlags::MEMORY_PLANE_0_EXT);
+            unsafe { self.logical_device.get_image_subresource_layout(image, subresource) }
+        };
+
+        let drm_fd = {
+            let fd_device = ash::khr::external_memory_fd::Device::new(&self.instance, &self.logical_device);
+
+            let info = ash::vk::MemoryGetFdInfoKHR::default()
+                .memory(device_memory)
+                .handle_type(EXTERNAL_MEMORY_TYPE_FLAGS);
+
+            unsafe { fd_device.get_memory_fd(&info) }.map(|raw_fd| unsafe { OwnedFd::from_raw_fd(raw_fd) })?
+        };
+
+        self.image_parts.push(VulkanImageHandle {
+            image,
+            device_memory,
+            selected_modifier,
+            offset: image_layout.offset,
+            stride: image_layout.row_pitch,
+            drm_fd,
+        });
 
         Ok(())
     }
