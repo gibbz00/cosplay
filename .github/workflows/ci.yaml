@@ -21,9 +21,11 @@ jobs:
     name: Conventional Commit Checking
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@main
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Empty on push, treats it as unset.
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Assert conventional commit usage
         uses: oknozor/cocogitto-action@v4
         with:
