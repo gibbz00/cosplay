@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-agent"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "async-channel",
  "cosplay-codec",
@@ -150,11 +150,11 @@ dependencies = [
 
 [[package]]
 name = "cosplay-ancillary"
-version = "0.0.1"
+version = "0.0.2"
 
 [[package]]
 name = "cosplay-client-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-agent",
  "cosplay-client-core",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-client-linux-dmabuf"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-client-core",
  "cosplay-client-wayland",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-client-wayland"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-agent",
  "cosplay-client-core",
@@ -201,7 +201,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-client-xdg-shell"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-agent",
  "cosplay-client-core",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-codec"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "bytes",
  "cosplay-ancillary",
@@ -229,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-generator"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-generator",
  "cosplay-xml",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-net"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-ancillary",
  "rustix",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-protocols-linux-dmabuf"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-codec",
  "cosplay-protocols-wayland",
@@ -274,14 +274,14 @@ dependencies = [
 
 [[package]]
 name = "cosplay-protocols-wayland"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-codec",
 ]
 
 [[package]]
 name = "cosplay-protocols-xdg-shell"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "cosplay-codec",
  "cosplay-protocols-wayland",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-scanner"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "cosplay-xml"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "quick-xml",
  "serde",
