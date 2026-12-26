@@ -37,7 +37,7 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
       - name: Run lychee
-        uses: lycheeverse/lychee-action@v2.7.0
+        uses: lycheeverse/lychee-action@v2.9.0
         with:
           fail: true
   cargo_fmt:
