@@ -16,5 +16,8 @@ runs:
     uses: cachix/install-nix-action@v32
     with:
       nix_path: nixpkgs=channel:nixos-unstable
-  - run: nix develop
-    shell: bash
+  # Avoid 'run: nix develop' as it:
+  # 1) Does not transfer path variables.
+  # 2) Attaches to interactive shell which hangs `act`.
+  - name: Enter nix develop
+    uses: nicknovitski/nix-develop@v1
