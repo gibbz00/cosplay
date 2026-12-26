@@ -65,11 +65,16 @@
                   url = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/stable/linux-dmabuf/linux-dmabuf-v1.xml";
                   sha256 = "sha256-1P7/uMCj297P/xQfTWXYjZH/KwIss0PJiLc+PDWNmnY=";
                 };
+                linux-drm-syncobj-xml = pkgs.fetchurl {
+                  url = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/main/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml";
+                  sha256 = "sha256-Xt5BpW7O1qpjXKp6splgZr/5/SEWINv59zqvq3QL7HE=";
+                };
               in
               ''
                 ln -fs ${wayland-xml} "./crates/protocols/wayland/input/protocol.xml"
                 ln -fs ${xdg-shell-xml} "./crates/protocols/xdg-shell/input/protocol.xml"
                 ln -fs ${linux-dmabuf-xml} "./crates/protocols/linux-dmabuf/input/protocol.xml"
+                ln -fs ${linux-drm-syncobj-xml} "./crates/protocols/linux-drm-syncobj/input/protocol.xml"
               '';
           };
 

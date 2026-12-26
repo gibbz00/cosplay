@@ -29,6 +29,7 @@ cosplay-generator = { version = "0", path = "./crates/codegen/generator" }
 cosplay-xml = { version = "0", path = "./crates/codegen/xml" }
 # Protocols
 cosplay-protocols-linux-dmabuf = { version = "0", path = "./crates/protocols/linux-dmabuf" }
+cosplay-protocols-linux-drm-syncobj = { version = "0", path = "./crates/protocols/linux-drm-syncobj" }
 cosplay-protocols-wayland = { version = "0", path = "./crates/protocols/wayland" }
 cosplay-protocols-xdg-shell = { version = "0", path = "./crates/protocols/xdg-shell" }
 # Agent
